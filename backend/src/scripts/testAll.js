@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -6,6 +7,7 @@ import app from '../app.js';
 import { connectDB } from '../config/db.js';
 import { Admin } from '../models/Admin.js';
 import { ContactSubmission } from '../models/ContactSubmission.js';
+import { backfillEnquiryCallStatus } from './backfillEnquiryCallStatus.js';
 import { seedAdmin } from './seedAdmin.js';
 
 let passed = 0;
@@ -18,6 +20,152 @@ function assert(condition, testName) {
   } else {
     console.error(`  FAIL: ${testName}`);
     failed++;
+  }
+}
+
+async function testCallStatusMigration() {
+  // Never run the backfill over the application's enquiry collection in tests.
+  const collection = await mongoose.connection.db.createCollection(
+    `test_call_status_${new mongoose.Types.ObjectId()}`
+  );
+  try {
+    const fixtures = [
+      { _id: 1, createdAt: new Date(0), updatedAt: new Date(1), statusHistory: [{ status: 'ENQUIRED' }] },
+      { _id: 2, callStatus: null },
+      { _id: 3, callStatus: 'CONNECTED' },
+      { _id: 4, callStatus: 'UNKNOWN' }
+    ];
+    await collection.insertMany(fixtures);
+    const read = () => collection.find().sort({ _id: 1 }).toArray();
+    const preview = await backfillEnquiryCallStatus(collection, { dryRun: true });
+    assert(
+      preview.pending === 2 && preview.invalid === 1 && isDeepStrictEqual(await read(), fixtures),
+      'Migration preview counts missing and unexpected values without writing'
+    );
+
+    const result = await backfillEnquiryCallStatus(collection);
+    const expected = fixtures.map((doc) => ({ ...doc, callStatus: doc.callStatus ?? 'NOT_CONNECTED' }));
+    assert(
+      result.modified === 2 && result.remaining === 0 && isDeepStrictEqual(await read(), expected),
+      'Migration fills only missing and null values, preserving timestamps and history'
+    );
+    const repeated = await backfillEnquiryCallStatus(collection);
+    assert(repeated.modified === 0, 'Running the migration again makes no changes');
+  } finally {
+    await collection.drop();
+  }
+}
+
+function patchCallStatus(baseUrl, id, token, callStatus) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(`${baseUrl}/api/contact/${id}/call-status`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ callStatus })
+  });
+}
+
+async function testCallStatusApi(baseUrl, token, id, studentId) {
+  const headers = { Authorization: `Bearer ${token}` };
+  const contactUrl = `${baseUrl}/api/contact`;
+  const list = async (params) => {
+    const response = await fetch(`${contactUrl}?${new URLSearchParams(params)}`, { headers });
+    return response.json();
+  };
+  const read = () => ContactSubmission.findById(id).lean();
+  const initial = await read();
+  assert(initial.callStatus === 'NOT_CONNECTED', 'Public submissions cannot override the default');
+  const page = await list({
+    search: '^test(alice|bob)@example\\.com$',
+    callStatus: 'NOT_CONNECTED',
+    sort: 'name',
+    limit: 1,
+    page: 2
+  });
+  assert(
+    page.total === 2 && page.pages === 2 && page.count === 1 && page.data[0]._id === studentId,
+    'Call status filtering preserves the total, page count and sort order'
+  );
+  const invalid = new ContactSubmission({ ...initial, callStatus: 'Connect' });
+  assert(invalid.validateSync()?.errors.callStatus?.kind === 'enum', 'Schema rejects display labels');
+
+  const unauthenticated = await patchCallStatus(baseUrl, id, null, 'Connect');
+  assert(unauthenticated.status === 401, 'Call updates require authentication');
+  const malformed = await patchCallStatus(baseUrl, 'bad-id', token, 'Connect');
+  assert(malformed.status === 400, 'Call updates reject malformed enquiry IDs');
+  const missing = await patchCallStatus(baseUrl, new mongoose.Types.ObjectId(), token, 'Connect');
+  assert(missing.status === 404, 'Call updates return 404 for unknown enquiries');
+
+  for (const value of [undefined, null, ' ', 1, ['Connect'], {}, 'ONBOARDED']) {
+    const response = await patchCallStatus(baseUrl, id, token, value);
+    assert(response.status === 400, `Reject invalid call status ${JSON.stringify(value)}`);
+  }
+  const badFilter = await fetch(`${contactUrl}?callStatus=unknown`, { headers });
+  assert(badFilter.status === 400, 'Reject unsupported call status filters');
+
+  for (const [input, stored, label] of [
+    ['Connect', 'CONNECTED', 'Connect'],
+    ['  connected  ', 'CONNECTED', 'Connect'],
+    ['Not Connect', 'NOT_CONNECTED', 'Not Connect'],
+    ['Follow up Required', 'FOLLOW_UP_REQUIRED', 'Follow up Required'],
+    ['FOLLOW_UP_REQUIRED', 'FOLLOW_UP_REQUIRED', 'Follow up Required']
+  ]) {
+    const response = await patchCallStatus(baseUrl, id, token, input);
+    const { data } = await response.json();
+    const saved = await read();
+    assert(
+      response.status === 200 && data?._id === id && data.callStatus === label &&
+      saved.callStatus === stored && saved.status === initial.status &&
+      isDeepStrictEqual(saved.statusHistory, initial.statusHistory),
+      `Call update "${input}" stores ${stored} and preserves the lifecycle`
+    );
+    const matches = await list({ search: 'testalice@example.com', callStatus: label });
+    assert(
+      matches.total === 1 && matches.data[0]?._id === id && matches.data[0].callStatus === label,
+      `List filters by "${label}" and returns the dropdown value`
+    );
+  }
+
+  const detailResponse = await fetch(`${contactUrl}/${id}`, { headers });
+  const detail = await detailResponse.json();
+  assert(detail.data.callStatus === 'Follow up Required', 'Detail shows the persisted outcome');
+  const combined = await list({
+    search: 'testalice',
+    lifecycleStatus: 'ENQUIRED',
+    callStatus: 'FOLLOW_UP_REQUIRED',
+    isBrototypeStudent: 'no',
+    startDate: '2000-01-01'
+  });
+  assert(
+    combined.total === 1 && combined.data[0]._id === id,
+    'Call status combines with lifecycle, student type, search and date range'
+  );
+  const excluded = await list({ search: 'testalice', callStatus: 'NOT_CONNECTED' });
+  assert(excluded.total === 0, 'Default filter excludes enquiries with other outcomes');
+
+  // Neither missing nor null call statuses should block lifecycle changes before migration.
+  const student = { _id: new mongoose.Types.ObjectId(studentId) };
+  for (const [update, expected, nextStatus] of [
+    [{ $unset: { callStatus: 1 } }, undefined, 'CONNECTED'],
+    [{ $set: { callStatus: null } }, null, 'PREPARATION']
+  ]) {
+    await ContactSubmission.collection.updateOne(student, update);
+    const legacy = await list({ search: 'testbob', callStatus: 'Not Connect' });
+    assert(
+      legacy.total === 1 && legacy.data[0]._id === studentId && legacy.data[0].callStatus === 'Not Connect',
+      `Legacy callStatus=${expected} matches the default filter and displays as Not Connect`
+    );
+    const status = await fetch(`${contactUrl}/${studentId}/status`, {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus })
+    });
+    const after = await ContactSubmission.collection.findOne(student);
+    assert(
+      status.status === 200 && after.status === nextStatus && after.callStatus === expected,
+      `Lifecycle update to ${nextStatus} leaves legacy call data untouched`
+    );
   }
 }
 
@@ -116,6 +264,7 @@ async function runTotalApplicationTest() {
         email: 'testalice@example.com',
         phone: '9988776655',
         isBrototypeStudent: 'no',
+        callStatus: 'Connect',
         message: 'Excited about the program.'
       })
     });
@@ -277,6 +426,10 @@ async function runTotalApplicationTest() {
     });
     assert(notFoundRes.status === 404, 'GET /api/contact/:nonExistentId returns 404 Not Found');
 
+    console.log('\n--- Enquiry call status and migration ---');
+    await testCallStatusMigration();
+    await testCallStatusApi(baseUrl, adminToken, nonStudentId, studentId);
+
     // -------------------------------------------------------------------------
     console.log('\n--- 5. Enquiry Lifecycle Status Flow & History ---');
     // -------------------------------------------------------------------------
@@ -309,6 +462,10 @@ async function runTotalApplicationTest() {
       body: JSON.stringify({ status: 'CONNECTED', notes: 'Spoke with candidate on phone' })
     });
     const connectedData = await connectedRes.json();
+    assert(
+      connectedData.data?.callStatus === 'Follow up Required',
+      'Lifecycle PATCH returns the unchanged dropdown value'
+    );
     assert(
       connectedRes.status === 200 && connectedData.data.status === 'CONNECTED',
       'PATCH /api/contact/:id/status transitions ENQUIRED -> CONNECTED'
@@ -514,6 +671,17 @@ async function runTotalApplicationTest() {
     const regLoginData = await regLoginRes.json();
     const regularToken = regLoginData.token;
 
+    const regularCall = await patchCallStatus(baseUrl, nonStudentId, regularToken, 'Connect');
+    const afterCall = await ContactSubmission.findById(nonStudentId).lean();
+    assert(
+      regularCall.status === 200 && afterCall.callStatus === 'CONNECTED' &&
+      afterCall.status === 'ONBOARDED' && afterCall.feedback === finalDoc.feedback &&
+      afterCall.meetLink === finalDoc.meetLink &&
+      afterCall.scheduledAt.getTime() === finalDoc.scheduledAt.getTime() &&
+      isDeepStrictEqual(afterCall.statusHistory, finalDoc.toObject().statusHistory),
+      'Regular admins can update calls without affecting scheduling, feedback or history'
+    );
+
     // Regular admin attempting to access /api/admins should receive 403 Forbidden
     const forbiddenRes = await fetch(`${baseUrl}/api/admins`, {
       headers: { Authorization: `Bearer ${regularToken}` }
@@ -574,6 +742,8 @@ async function runTotalApplicationTest() {
       body: JSON.stringify({ isBlocked: true })
     });
     const blockAdminData = await blockAdminRes.json();
+    const blockedCall = await patchCallStatus(baseUrl, nonStudentId, regularToken, 'Not Connect');
+    assert(blockedCall.status === 403, 'Blocked admins cannot update call status');
     assert(
       blockAdminRes.status === 200 && blockAdminData.data?.isBlocked === true,
       'PATCH /api/admins/:id/toggle-block blocks admin account'
