@@ -1,13 +1,33 @@
-import React from 'react';
-import { ContactSubmission } from '../types';
+import React, { useState } from 'react';
+import { ContactSubmission, CallStatus } from '../types';
 import { getStatusConfig } from '../utils/statusUtils';
-import { Inbox, Calendar, Eye, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Inbox, Calendar, Eye, Phone, Clock } from 'lucide-react';
+
+const CALL_STATUS_OPTIONS: CallStatus[] = [
+  'Connect',
+  'Not Connect',
+  'Follow up Required'
+];
+
+const getCallStatusClasses = (callStatus?: CallStatus | ''): string => {
+  switch (callStatus) {
+    case 'Connect':
+      return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25';
+    case 'Not Connect':
+      return 'bg-rose-500/10 text-rose-400 border-rose-500/25';
+    case 'Follow up Required':
+      return 'bg-amber-500/10 text-amber-400 border-amber-500/25';
+    default:
+      return 'bg-zinc-800/80 text-zinc-400 border-zinc-700/60';
+  }
+};
 
 interface SubmissionsTableProps {
   submissions: ContactSubmission[];
   isLoading: boolean;
   onSelectSubmission: (submission: ContactSubmission) => void;
   onUpdateStatus?: (submission: ContactSubmission) => void;
+  onCallStatusChange?: (submission: ContactSubmission, callStatus: CallStatus) => void;
   sort?: string;
   onSortChange?: (newSort: string) => void;
 }
@@ -17,9 +37,18 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   isLoading,
   onSelectSubmission,
   onUpdateStatus,
-  sort,
-  onSortChange
+  onCallStatusChange
 }) => {
+  const [localCallStatuses, setLocalCallStatuses] = useState<Record<string, CallStatus>>({});
+
+  const handleCallStatusSelect = (sub: ContactSubmission, value: string) => {
+    const newStatus = value as CallStatus;
+    setLocalCallStatuses((prev) => ({ ...prev, [sub._id]: newStatus }));
+    if (onCallStatusChange) {
+      onCallStatusChange(sub, newStatus);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     try {
       const date = new Date(dateString);
@@ -35,30 +64,29 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
     }
   };
 
-  const handleNameSort = () => {
-    if (!onSortChange) return;
-    onSortChange(sort === 'name' ? '-name' : 'name');
-  };
-
-  const handleDateSort = () => {
-    if (!onSortChange) return;
-    onSortChange(sort === '-createdAt' ? 'createdAt' : '-createdAt');
-  };
-
   if (isLoading) {
     return (
-      <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl overflow-hidden p-6">
-        <div className="space-y-3.5">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="flex items-center justify-between animate-pulse">
-              <div className="h-4 bg-zinc-800 rounded w-1/4"></div>
-              <div className="h-4 bg-zinc-800 rounded w-1/5"></div>
-              <div className="h-4 bg-zinc-800 rounded w-1/6"></div>
-              <div className="h-4 bg-zinc-800 rounded w-1/8"></div>
-              <div className="h-6 bg-zinc-800 rounded w-8"></div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[...Array(6)].map((_, i) => (
+          <div
+            key={i}
+            className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 space-y-4 animate-pulse"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="h-4 bg-zinc-800 rounded w-1/2"></div>
+              <div className="h-5 bg-zinc-800 rounded-full w-20"></div>
             </div>
-          ))}
-        </div>
+            <div className="space-y-2.5">
+              <div className="h-3.5 bg-zinc-800 rounded w-2/5"></div>
+              <div className="h-3.5 bg-zinc-800 rounded w-1/3"></div>
+              <div className="h-3.5 bg-zinc-800 rounded w-3/5"></div>
+            </div>
+            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+              <div className="h-6 bg-zinc-800 rounded-full w-28"></div>
+              <div className="h-7 bg-zinc-800 rounded-lg w-7"></div>
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -78,136 +106,116 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   }
 
   return (
-    <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl overflow-hidden shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-zinc-950/80 border-b border-zinc-800 text-zinc-400 font-medium uppercase tracking-wider text-[11px]">
-            <tr>
-              {/* Name (Sortable) */}
-              <th
-                onClick={handleNameSort}
-                className="py-3 px-4 cursor-pointer select-none hover:text-zinc-200 transition group"
-                title="Sort by Name"
-              >
-                <div className="flex items-center space-x-1">
-                  <span>Name</span>
-                  {sort === 'name' ? (
-                    <ArrowUp className="w-3.5 h-3.5 text-zinc-100" />
-                  ) : sort === '-name' ? (
-                    <ArrowDown className="w-3.5 h-3.5 text-zinc-100" />
-                  ) : (
-                    <ArrowUpDown className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-400 transition" />
-                  )}
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {submissions.map((sub) => {
+        const cfg = getStatusConfig(sub.status);
+        const currentCallStatus = localCallStatuses[sub._id] ?? sub.callStatus ?? '';
+
+        return (
+          <div
+            key={sub._id}
+            className="bg-zinc-900/50 border border-zinc-800 hover:border-zinc-700/80 rounded-xl p-4 flex flex-col justify-between gap-4 transition-colors shadow-sm"
+          >
+            {/* Card Header: Name & Lifecycle Status */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-zinc-100 truncate" title={sub.name}>
+                  {sub.name}
+                </h3>
+                <div className="mt-1 flex items-center space-x-1.5 text-zinc-300 font-mono text-xs">
+                  <Phone className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
+                  <span>{sub.phone}</span>
                 </div>
-              </th>
+              </div>
 
-              <th className="py-3 px-4">Phone no</th>
-              <th className="py-3 px-4">Batch</th>
-
-              {/* Submitted Date & Time (Sortable) */}
-              <th
-                onClick={handleDateSort}
-                className="py-3 px-4 cursor-pointer select-none hover:text-zinc-200 transition group"
-                title="Sort by Date & Time"
-              >
-                <div className="flex items-center space-x-1">
-                  <span>Submitted Date</span>
-                  {sort === '-createdAt' ? (
-                    <ArrowDown className="w-3.5 h-3.5 text-zinc-100" />
-                  ) : sort === 'createdAt' ? (
-                    <ArrowUp className="w-3.5 h-3.5 text-zinc-100" />
-                  ) : (
-                    <ArrowUpDown className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-400 transition" />
-                  )}
-                </div>
-              </th>
-
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">View</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-800/60">
-            {submissions.map((sub) => {
-              const cfg = getStatusConfig(sub.status);
-
-              return (
-                <tr
-                  key={sub._id}
-                  className="hover:bg-zinc-800/40 transition-colors duration-100"
+              {onUpdateStatus ? (
+                <button
+                  type="button"
+                  onClick={() => onUpdateStatus(sub)}
+                  className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition hover:opacity-80 cursor-pointer flex-shrink-0 ${cfg.badgeClass}`}
+                  title="Click to change status"
                 >
-                  {/* Name */}
-                  <td className="py-3.5 px-4 font-semibold text-zinc-100 whitespace-nowrap">
-                    {sub.name}
-                  </td>
+                  <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
+                  <span>{cfg.label}</span>
+                </button>
+              ) : (
+                <span
+                  className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 ${cfg.badgeClass}`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
+                  <span>{cfg.label}</span>
+                </span>
+              )}
+            </div>
 
-                  {/* Phone no */}
-                  <td className="py-3.5 px-4 text-zinc-300 font-mono text-xs whitespace-nowrap">
-                    {sub.phone}
-                  </td>
+            {/* Card Body: Batch, Submitted Date & Optional Scheduled Date */}
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between text-zinc-400">
+                <span className="text-[11px] text-zinc-500">Batch</span>
+                {sub.batchNumber ? (
+                  <span className="inline-block px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-zinc-800 text-zinc-200 border border-zinc-700/60">
+                    {sub.batchNumber}
+                  </span>
+                ) : (
+                  <span className="text-zinc-600 font-mono text-xs">—</span>
+                )}
+              </div>
 
-                  {/* Batch (if any) */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    {sub.batchNumber ? (
-                      <span className="inline-block px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-zinc-800 text-zinc-200 border border-zinc-700/60">
-                        {sub.batchNumber}
-                      </span>
-                    ) : (
-                      <span className="text-zinc-600 font-mono text-xs">—</span>
-                    )}
-                  </td>
+              <div className="flex items-center justify-between text-zinc-400">
+                <span className="text-[11px] text-zinc-500 flex items-center space-x-1">
+                  <Clock className="w-3 h-3 text-zinc-500" />
+                  <span>Submitted</span>
+                </span>
+                <span className="font-mono text-[11px] text-zinc-300">
+                  {formatDate(sub.createdAt)}
+                </span>
+              </div>
 
-                  {/* Submitted Date */}
-                  <td className="py-3.5 px-4 text-zinc-400 whitespace-nowrap font-mono text-[11px]">
-                    {formatDate(sub.createdAt)}
-                  </td>
+              {sub.status === 'SCHEDULED' && sub.scheduledAt && (
+                <div className="flex items-center justify-between text-[11px] text-purple-300 font-mono pt-1">
+                  <span className="flex items-center space-x-1 text-purple-400">
+                    <Calendar className="w-3 h-3 flex-shrink-0" />
+                    <span>Scheduled</span>
+                  </span>
+                  <span>{formatDate(sub.scheduledAt)}</span>
+                </div>
+              )}
+            </div>
 
-                  {/* Status Badge (Click to Change Status) */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <div>
-                      {onUpdateStatus ? (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateStatus(sub)}
-                          className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition hover:opacity-80 cursor-pointer ${cfg.badgeClass}`}
-                          title="Click to change status"
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                          <span>{cfg.label}</span>
-                        </button>
-                      ) : (
-                        <span className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${cfg.badgeClass}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                          <span>{cfg.label}</span>
-                        </span>
-                      )}
+            {/* Card Footer: Call Status Dropdown & View Details Button */}
+            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] text-zinc-500 whitespace-nowrap">Call:</span>
+                <select
+                  value={currentCallStatus}
+                  onChange={(e) => handleCallStatusSelect(sub, e.target.value)}
+                  aria-label={`Call status for ${sub.name}`}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-500 ${getCallStatusClasses(currentCallStatus)}`}
+                >
+                  <option value="" disabled className="bg-zinc-900 text-zinc-400">
+                    Select...
+                  </option>
+                  {CALL_STATUS_OPTIONS.map((option) => (
+                    <option key={option} value={option} className="bg-zinc-900 text-zinc-100">
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                      {sub.status === 'SCHEDULED' && sub.scheduledAt && (
-                        <div className="text-[10px] text-purple-300 font-mono flex items-center space-x-1 mt-1">
-                          <Calendar className="w-3 h-3 text-purple-400 flex-shrink-0" />
-                          <span>{formatDate(sub.scheduledAt)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </td>
-
-                  {/* View Details Only */}
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => onSelectSubmission(sub)}
-                      className="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer inline-flex items-center justify-center border border-zinc-700/40"
-                      title="View Details"
-                      aria-label="View Details"
-                    >
-                      <Eye className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              <button
+                type="button"
+                onClick={() => onSelectSubmission(sub)}
+                className="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer inline-flex items-center justify-center border border-zinc-700/40 flex-shrink-0"
+                title="View Details"
+                aria-label="View Details"
+              >
+                <Eye className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };
