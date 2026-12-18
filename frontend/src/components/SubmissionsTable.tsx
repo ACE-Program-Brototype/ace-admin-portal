@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { updateEnquiryCallStatus } from '../api/submissions';
 import { ContactSubmission, CallStatus } from '../types';
 import { getStatusConfig } from '../utils/statusUtils';
 import { Inbox, Calendar, Eye, Phone, Clock } from 'lucide-react';
@@ -22,12 +24,57 @@ const getCallStatusClasses = (callStatus?: CallStatus | ''): string => {
   }
 };
 
+const CallStatusSelect = ({ submission }: { submission: ContactSubmission }) => {
+  const queryClient = useQueryClient();
+  const { mutate, isPending, isError, variables } = useMutation({
+    mutationFn: (value: CallStatus) => updateEnquiryCallStatus(submission._id, value),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(['submission', updated._id], updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['submissions'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] })
+      ]);
+    }
+  });
+
+  const currentCallStatus = isPending ? variables : submission.callStatus ?? '';
+
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-[11px] text-zinc-500 whitespace-nowrap">{isPending ? 'Saving…' : 'Call:'}</span>
+        <select
+          value={currentCallStatus}
+          disabled={isPending}
+          aria-busy={isPending}
+          onChange={(event) => mutate(event.target.value as CallStatus)}
+          aria-label={`Call status for ${submission.name}`}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer disabled:cursor-wait disabled:opacity-70 focus:outline-none focus:ring-1 focus:ring-zinc-500 ${getCallStatusClasses(currentCallStatus)}`}
+        >
+          <option value="" disabled className="bg-zinc-900 text-zinc-400">
+            Select...
+          </option>
+          {CALL_STATUS_OPTIONS.map((option) => (
+            <option key={option} value={option} className="bg-zinc-900 text-zinc-100">
+              {option}
+            </option>
+          ))}
+        </select>
+      </div>
+      {isError && (
+        <p role="alert" className="mt-1 text-xs text-rose-400">
+          Could not save call status. Try again.
+        </p>
+      )}
+    </div>
+  );
+};
+
 interface SubmissionsTableProps {
   submissions: ContactSubmission[];
   isLoading: boolean;
   onSelectSubmission: (submission: ContactSubmission) => void;
   onUpdateStatus?: (submission: ContactSubmission) => void;
-  onCallStatusChange?: (submission: ContactSubmission, callStatus: CallStatus) => void;
   sort?: string;
   onSortChange?: (newSort: string) => void;
 }
@@ -36,19 +83,8 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   submissions,
   isLoading,
   onSelectSubmission,
-  onUpdateStatus,
-  onCallStatusChange
+  onUpdateStatus
 }) => {
-  const [localCallStatuses, setLocalCallStatuses] = useState<Record<string, CallStatus>>({});
-
-  const handleCallStatusSelect = (sub: ContactSubmission, value: string) => {
-    const newStatus = value as CallStatus;
-    setLocalCallStatuses((prev) => ({ ...prev, [sub._id]: newStatus }));
-    if (onCallStatusChange) {
-      onCallStatusChange(sub, newStatus);
-    }
-  };
-
   const formatDate = (dateString: string) => {
     try {
       const date = new Date(dateString);
@@ -109,7 +145,6 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {submissions.map((sub) => {
         const cfg = getStatusConfig(sub.status);
-        const currentCallStatus = localCallStatuses[sub._id] ?? sub.callStatus ?? '';
 
         return (
           <div
@@ -184,24 +219,7 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
 
             {/* Card Footer: Call Status Dropdown & View Details Button */}
             <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[11px] text-zinc-500 whitespace-nowrap">Call:</span>
-                <select
-                  value={currentCallStatus}
-                  onChange={(e) => handleCallStatusSelect(sub, e.target.value)}
-                  aria-label={`Call status for ${sub.name}`}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer focus:outline-none focus:ring-1 focus:ring-zinc-500 ${getCallStatusClasses(currentCallStatus)}`}
-                >
-                  <option value="" disabled className="bg-zinc-900 text-zinc-400">
-                    Select...
-                  </option>
-                  {CALL_STATUS_OPTIONS.map((option) => (
-                    <option key={option} value={option} className="bg-zinc-900 text-zinc-100">
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CallStatusSelect submission={sub} />
 
               <button
                 type="button"
