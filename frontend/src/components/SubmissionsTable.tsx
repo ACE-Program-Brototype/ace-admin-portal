@@ -1,6 +1,5 @@
 import React from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updateEnquiryCallStatus } from '../api/submissions';
+import { useUpdateCallStatus } from '../hooks/useUpdateCallStatus';
 import { ContactSubmission, CallStatus } from '../types';
 import { getStatusConfig } from '../utils/statusUtils';
 import { Inbox, Calendar, Eye, Phone, Clock } from 'lucide-react';
@@ -25,19 +24,8 @@ const getCallStatusClasses = (callStatus?: CallStatus | ''): string => {
 };
 
 const CallStatusSelect = ({ submission }: { submission: ContactSubmission }) => {
-  const queryClient = useQueryClient();
-  const { mutate, isPending, isError, variables } = useMutation({
-    mutationFn: (value: CallStatus) => updateEnquiryCallStatus(submission._id, value),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData(['submission', updated._id], updated);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['submissions'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] })
-      ]);
-    }
-  });
-
-  const currentCallStatus = isPending ? variables : submission.callStatus ?? '';
+  const { mutate, isPending, isError, pendingValue } = useUpdateCallStatus(submission._id);
+  const currentCallStatus = pendingValue ?? submission.callStatus ?? '';
 
   return (
     <div className="min-w-0">
@@ -47,7 +35,10 @@ const CallStatusSelect = ({ submission }: { submission: ContactSubmission }) => 
           value={currentCallStatus}
           disabled={isPending}
           aria-busy={isPending}
-          onChange={(event) => mutate(event.target.value as CallStatus)}
+          onChange={(event) => {
+            const value = CALL_STATUS_OPTIONS.find((option) => option === event.target.value);
+            if (value && value !== currentCallStatus && !isPending) mutate(value);
+          }}
           aria-label={`Call status for ${submission.name}`}
           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer disabled:cursor-wait disabled:opacity-70 focus:outline-none focus:ring-1 focus:ring-zinc-500 ${getCallStatusClasses(currentCallStatus)}`}
         >
