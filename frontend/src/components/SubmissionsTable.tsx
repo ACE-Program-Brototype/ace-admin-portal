@@ -1,3 +1,4 @@
+import { formatSubmissionTime } from '../utils/submissionDates';
 import React from 'react';
 import { useUpdateCallStatus } from '../hooks/useUpdateCallStatus';
 import { ContactSubmission, CallStatus } from '../types';
@@ -193,7 +194,7 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
                   <span>Submitted</span>
                 </span>
                 <span className="font-mono text-[11px] text-zinc-300">
-                  {formatDate(sub.createdAt)}
+                  {formatSubmissionTime(sub.createdAt)}
                 </span>
               </div>
 
