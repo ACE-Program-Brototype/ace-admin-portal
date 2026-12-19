@@ -88,7 +88,8 @@ async function testCallStatusApi(baseUrl, token, id, studentId) {
     'Call status filtering preserves the total, page count and sort order'
   );
   const invalid = new ContactSubmission({ ...initial, callStatus: 'Connect' });
-  assert(invalid.validateSync()?.errors.callStatus?.kind === 'enum', 'Schema rejects display labels');
+  const validationError = await invalid.validate().catch(error => error);
+  assert(validationError?.errors?.callStatus?.kind === 'enum', 'Schema rejects display labels');
 
   const unauthenticated = await patchCallStatus(baseUrl, id, null, 'Connect');
   assert(unauthenticated.status === 401, 'Call updates require authentication');
