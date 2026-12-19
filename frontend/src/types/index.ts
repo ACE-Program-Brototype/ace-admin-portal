@@ -115,6 +115,14 @@ export interface SubmissionsResponse {
   data: ContactSubmission[];
 }
 
+export interface SubmissionDates {
+  mode: 'calendar' | 'range';
+  year: string;
+  month: string;
+  startDate: string;
+  endDate: string;
+}
+
 export interface SubmissionsQueryParams {
   page?: number;
   limit?: number;
