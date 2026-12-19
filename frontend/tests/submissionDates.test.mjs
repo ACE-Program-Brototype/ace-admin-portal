@@ -1,8 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dateBounds, dateError, emptyDates, formatSubmissionTime, monthOptions, months
+  dateBounds, dateError, emptyDates, formatSubmissionTime, monthOptions, months, yearOptions
 } from '../src/utils/submissionDates.ts';
+
+test('year shortcuts roll over at IST midnight and allow manual years', () => {
+  const now = new Date('2025-12-31T18:30:00Z');
+  assert.deepEqual(yearOptions('', now), ['All years', '2026', '2025', '2024', '2023', '2022']);
+  assert.equal(yearOptions('', new Date(now.getTime() - 1))[1], '2025');
+  assert.equal(yearOptions('2018', now)[0], '2018');
+});
 
 test('calendar selections use first and last dates including leap years', () => {
   for (const [year, month, startDate, endDate] of [

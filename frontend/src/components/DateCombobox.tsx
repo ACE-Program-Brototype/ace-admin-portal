@@ -1,26 +1,29 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { monthOptions } from '../utils/submissionDates';
+import { monthOptions, yearOptions } from '../utils/submissionDates';
 
 interface Props {
+  label: 'Year' | 'Month';
   value: string;
   onChange: (value: string) => void;
 }
 
-export function MonthCombobox({ value, onChange }: Props) {
+export function DateCombobox({ label, value, onChange }: Props) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [typing, setTyping] = useState(false);
   const list = useRef<HTMLUListElement>(null);
-  const options = monthOptions(typing ? value : '');
+  const isYear = label === 'Year';
+  const placeholder = isYear ? 'All years' : 'All months';
+  const options = (isYear ? yearOptions : monthOptions)(typing ? value : '');
 
   useEffect(() => {
     if (open) list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
   }, [active, open, value]);
 
   function select(option: string) {
-    onChange(option === 'All months' ? '' : option);
+    onChange(option === placeholder ? '' : option);
     setTyping(false);
     setActive(0);
     setOpen(false);
@@ -28,7 +31,7 @@ export function MonthCombobox({ value, onChange }: Props) {
 
   return (
     <div className="relative min-w-0">
-      <label htmlFor={listId + '-input'} className="block text-[11px] text-zinc-400 mb-1">Month</label>
+      <label htmlFor={listId + '-input'} className="block text-[11px] text-zinc-400 mb-1">{label}</label>
       <input
         id={listId + '-input'}
         role="combobox"
@@ -37,7 +40,8 @@ export function MonthCombobox({ value, onChange }: Props) {
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open ? listId + '-' + active : undefined}
-        placeholder="All months"
+        inputMode={isYear ? 'numeric' : 'text'}
+        placeholder={placeholder}
         value={value}
         onFocus={event => {
           event.target.select();
@@ -45,7 +49,10 @@ export function MonthCombobox({ value, onChange }: Props) {
           setOpen(true);
         }}
         onClick={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setTyping(false);
+          setOpen(false);
+        }}
         onChange={event => {
           onChange(event.target.value);
           setTyping(true);
@@ -58,7 +65,8 @@ export function MonthCombobox({ value, onChange }: Props) {
             setOpen(false);
           } else if (event.key === 'Enter' && open) {
             event.preventDefault();
-            select(options[active]);
+            if (isYear && typing && options.length === 1) setOpen(false);
+            else select(options[active]);
           } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -70,11 +78,11 @@ export function MonthCombobox({ value, onChange }: Props) {
       />
       <ChevronDown className="absolute bottom-2.5 right-2 w-3.5 h-3.5 pointer-events-none text-zinc-400" />
       {open && (
-        <ul ref={list} id={listId} role="listbox" aria-label="Months"
-          className="absolute z-20 mt-1 w-full max-h-40 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl">
+        <ul ref={list} id={listId} role="listbox" aria-label={label + 's'}
+          className="absolute z-20 mt-1 w-full max-h-52 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl">
           {options.map((option, index) => (
             <li key={option} id={listId + '-' + index} role="option"
-              aria-selected={option === (value || 'All months')}
+              aria-selected={option === (value || placeholder)}
               onMouseDown={event => event.preventDefault()}
               onClick={() => select(option)}
               className={`cursor-pointer px-2.5 py-2 text-xs hover:bg-zinc-700 ${

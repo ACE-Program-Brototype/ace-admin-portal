@@ -9,6 +9,17 @@ export const months = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
+const istYear = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric' });
+
+export function yearOptions(search: string, now = new Date()) {
+  const year = Number(istYear.format(now));
+  const recent = Array.from({ length: 5 }, (_, index) => String(year - index));
+  if (!search) return ['All years', ...recent];
+  const matches = recent.filter(option => option.startsWith(search));
+  if (/^(?!0000)\d{4}$/.test(search) && !matches.length) matches.push(search);
+  return [...matches, 'All years'];
+}
+
 export function monthOptions(search: string) {
   const prefix = search.trim().toLowerCase();
   const matches = (month: string) => month.toLowerCase().startsWith(prefix);

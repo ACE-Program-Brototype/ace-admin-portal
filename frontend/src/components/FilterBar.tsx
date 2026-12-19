@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, RotateCw, X, SlidersHorizontal } from 'lucide-react';
 
-import { MonthCombobox } from './MonthCombobox';
+import { DateCombobox } from './DateCombobox';
 import { dateBounds, dateError, emptyDates } from '../utils/submissionDates';
 import type { SubmissionDates } from '../types';
 
@@ -308,13 +308,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   <div className="grid grid-cols-2 gap-2.5">
                     {draft.mode === 'calendar' ? (
                       <>
-                        <label className="text-[11px] text-zinc-400">
-                          Year
-                          <input type="text" inputMode="numeric" placeholder="All years"
-                            value={draft.year} onChange={event => setDraft({ ...draft, year: event.target.value })}
-                            className="mt-1 block w-full rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 px-2.5 py-2 text-xs focus:border-amber-400 outline-none" />
-                        </label>
-                        <MonthCombobox value={draft.month} onChange={month => setDraft({ ...draft, month })} />
+                        <DateCombobox label="Year" value={draft.year} onChange={year => setDraft({ ...draft, year })} />
+                        <DateCombobox label="Month" value={draft.month} onChange={month => setDraft({ ...draft, month })} />
                       </>
                     ) : (
                       (['startDate', 'endDate'] as const).map(field => (
