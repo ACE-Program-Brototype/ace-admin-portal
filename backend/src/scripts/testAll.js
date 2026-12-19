@@ -1,3 +1,4 @@
+import { submissionDateRange } from '../utils/submissionDateRange.js';
 import { isDeepStrictEqual } from 'node:util';
 import dotenv from 'dotenv';
 dotenv.config();
@@ -402,14 +403,28 @@ async function runTotalApplicationTest() {
     );
 
     // Date range filter (startDate and endDate)
-    const todayStr = new Date().toISOString().split('T')[0];
+    const submitted = new Date(validNonStudentData.data.createdAt);
+    const todayStr = new Date(submitted.getTime() + 330 * 60000).toISOString().slice(0, 10);
+    const december = submissionDateRange('2026-12-01', '2026-12-31');
+    assert(december.$gte.toISOString() === '2026-11-30T18:30:00.000Z' &&
+      december.$lt.toISOString() === '2026-12-31T18:30:00.000Z', 'December uses exclusive January midnight IST');
+    assert(submissionDateRange(undefined, '2024-02-29').$lt.toISOString() === '2024-02-29T18:30:00.000Z',
+      'Open range includes leap day');
+    assert(submissionDateRange('2026-11-30T19:00:00Z').$gte.getTime() === december.$gte.getTime(),
+      'Timestamp inputs use the corresponding IST day');
+    for (const query of ['startDate=2026-02-29', 'startDate=2026-12-31&endDate=2026-12-01']) {
+      const invalid = await fetch(`${baseUrl}/api/contact?${query}`, {
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      assert(invalid.status === 400, 'Reject invalid range ' + query);
+    }
     const dateRangeRes = await fetch(`${baseUrl}/api/contact?startDate=${todayStr}&endDate=${todayStr}`, {
       headers: { Authorization: `Bearer ${adminToken}` }
     });
     const dateRangeData = await dateRangeRes.json();
     assert(
       dateRangeRes.status === 200 &&
-      dateRangeData.total >= 2,
+      dateRangeData.data.some(item => item._id === nonStudentId),
       'GET /api/contact?startDate=...&endDate=... filters submissions created today'
     );
 
