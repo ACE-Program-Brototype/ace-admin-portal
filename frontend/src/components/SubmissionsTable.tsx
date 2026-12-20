@@ -26,7 +26,6 @@ interface SubmissionsTableProps {
   submissions: ContactSubmission[];
   isLoading: boolean;
   onSelectSubmission: (submission: ContactSubmission) => void;
-  onUpdateStatus?: (submission: ContactSubmission) => void;
   onCallStatusChange?: (submission: ContactSubmission, callStatus: CallStatus) => void;
   sort?: string;
   onSortChange?: (newSort: string) => void;
@@ -36,7 +35,6 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   submissions,
   isLoading,
   onSelectSubmission,
-  onUpdateStatus,
   onCallStatusChange
 }) => {
   const [localCallStatuses, setLocalCallStatuses] = useState<Record<string, CallStatus>>({});
@@ -128,24 +126,12 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
                 </div>
               </div>
 
-              {onUpdateStatus ? (
-                <button
-                  type="button"
-                  onClick={() => onUpdateStatus(sub)}
-                  className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition hover:opacity-80 cursor-pointer flex-shrink-0 ${cfg.badgeClass}`}
-                  title="Click to change status"
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                  <span>{cfg.label}</span>
-                </button>
-              ) : (
-                <span
-                  className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 ${cfg.badgeClass}`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                  <span>{cfg.label}</span>
-                </span>
-              )}
+              <span
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 ${cfg.badgeClass}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
+                <span>{cfg.label}</span>
+              </span>
             </div>
 
             {/* Card Body: Batch, Submitted Date & Optional Scheduled Date */}

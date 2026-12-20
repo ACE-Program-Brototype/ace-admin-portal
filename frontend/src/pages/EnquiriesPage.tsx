@@ -7,8 +7,7 @@ import { StatsCards } from '../components/StatsCards';
 import { FilterBar } from '../components/FilterBar';
 import { SubmissionsTable } from '../components/SubmissionsTable';
 import { Pagination } from '../components/Pagination';
-import { SubmissionDetailModal } from '../components/SubmissionDetailModal';
-import { UpdateEnquiryStatusModal } from '../components/UpdateEnquiryStatusModal';
+import { SubmissionDetailView } from '../components/SubmissionDetailView';
 import { AlertCircle } from 'lucide-react';
 
 export const EnquiriesPage: React.FC = () => {
@@ -23,7 +22,6 @@ export const EnquiriesPage: React.FC = () => {
   const [sort, setSort] = useState<string>('-createdAt');
 
   const [selectedSubmission, setSelectedSubmission] = useState<ContactSubmission | null>(null);
-  const [enquiryForStatusUpdate, setEnquiryForStatusUpdate] = useState<ContactSubmission | null>(null);
 
   // Debounce search input
   useEffect(() => {
@@ -125,6 +123,19 @@ export const EnquiriesPage: React.FC = () => {
   const pages = data?.pages || 1;
   const count = data?.count || 0;
 
+  if (selectedSubmission) {
+    return (
+      <SubmissionDetailView
+        submission={selectedSubmission}
+        onBack={() => setSelectedSubmission(null)}
+        onStatusUpdated={(updated) => {
+          setSelectedSubmission(updated);
+          refetch();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Metrics Cards */}
@@ -175,7 +186,6 @@ export const EnquiriesPage: React.FC = () => {
         submissions={submissions}
         isLoading={isLoading}
         onSelectSubmission={setSelectedSubmission}
-        onUpdateStatus={setEnquiryForStatusUpdate}
         sort={sort}
         onSortChange={handleSortChange}
       />
@@ -189,26 +199,6 @@ export const EnquiriesPage: React.FC = () => {
         limit={limit}
         onPageChange={setPage}
         onLimitChange={handleLimitChange}
-      />
-
-      {/* Detail Modal */}
-      <SubmissionDetailModal
-        submission={selectedSubmission}
-        onClose={() => setSelectedSubmission(null)}
-        onUpdateStatus={(sub) => setEnquiryForStatusUpdate(sub)}
-      />
-
-      {/* Lifecycle Status Update Modal */}
-      <UpdateEnquiryStatusModal
-        submission={enquiryForStatusUpdate}
-        isOpen={!!enquiryForStatusUpdate}
-        onClose={() => setEnquiryForStatusUpdate(null)}
-        onSuccess={(updated) => {
-          if (selectedSubmission?._id === updated._id) {
-            setSelectedSubmission(updated);
-          }
-          refetch();
-        }}
       />
     </div>
   );
