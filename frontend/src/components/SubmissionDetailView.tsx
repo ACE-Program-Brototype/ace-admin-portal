@@ -69,6 +69,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
   const [meetLink, setMeetLink] = useState<string>(submission.meetLink || '');
   const [feedback, setFeedback] = useState<string>(submission.feedback || '');
   const [notes, setNotes] = useState<string>('');
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
     setMeetLink(submission.meetLink || '');
     setFeedback(submission.feedback || '');
     setNotes('');
+    setFeedbackError(null);
     setErrorMessage(null);
   }, [submission._id, submission.scheduledAt, submission.meetLink, submission.feedback, currentStatus]);
 
@@ -102,6 +104,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedbackError(null);
     setErrorMessage(null);
 
     if (!selectedTargetStatus) {
@@ -122,7 +125,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
     }
 
     if ((selectedTargetStatus === 'SELECTED' || selectedTargetStatus === 'REJECTED') && !feedback.trim()) {
-      setErrorMessage(`Feedback is required when changing status to ${selectedTargetStatus}.`);
+      setFeedbackError(`Feedback is required when changing status to ${selectedTargetStatus}.`);
       return;
     }
 
@@ -357,7 +360,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
         <div className="lg:col-span-1 bg-zinc-900/60 border border-zinc-800 rounded-xl p-5">
           <h2 className="text-sm font-semibold text-zinc-100 mb-4">Change Status</h2>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="detail-status-select"
@@ -371,6 +374,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
                   value={selectedTargetStatus}
                   onChange={(e) => {
                     setSelectedTargetStatus(e.target.value as EnquiryLifecycleStatus);
+                    setFeedbackError(null);
                     setErrorMessage(null);
                   }}
                   className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9"
@@ -451,9 +455,22 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
                       : 'Enter reason for rejection...'
                   }
                   value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 transition resize-none"
+                  onChange={(e) => {
+                    setFeedback(e.target.value);
+                    if (feedbackError) setFeedbackError(null);
+                  }}
+                  className={`w-full px-3 py-2 bg-zinc-950 border rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none transition resize-none ${
+                    feedbackError
+                      ? 'border-rose-500/60 focus:border-rose-500'
+                      : 'border-zinc-700 focus:border-zinc-500'
+                  }`}
                 />
+                {feedbackError && (
+                  <p className="text-[11px] text-rose-400 flex items-center space-x-1 pt-0.5">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{feedbackError}</span>
+                  </p>
+                )}
               </div>
             )}
 
