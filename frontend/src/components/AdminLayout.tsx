@@ -8,6 +8,9 @@ export const AdminLayout: React.FC = () => {
   const location = useLocation();
 
   const getPageMeta = () => {
+    if (location.pathname === '/students') {
+      return { title: 'ACE Students', subtitle: 'Roster' };
+    }
     if (location.pathname.startsWith('/enquiries')) {
       return { title: 'Enquiries', subtitle: 'Submissions' };
     }

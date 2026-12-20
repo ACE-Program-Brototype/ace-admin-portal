@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, Inbox, ShieldCheck, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, Inbox, GraduationCap, ShieldCheck, LogOut, X } from 'lucide-react';
 import { SignOutConfirmModal } from './SignOutConfirmModal';
 
 interface SidebarProps {
@@ -26,6 +26,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
       path: '/enquiries',
       icon: Inbox,
       match: ['/enquiries']
+    },
+    {
+      name: 'ACE Students',
+      path: '/students',
+      icon: GraduationCap,
+      match: ['/students']
     },
     ...(user?.isSuperAdmin || user?.role === 'superadmin' || user?.email === 'admin@ace.com'
       ? [
