@@ -2,6 +2,9 @@ import { Router } from 'express';
 import contactRoutes from './contactRoutes.js';
 import authRoutes from './authRoutes.js';
 import adminRoutes from './adminRoutes.js';
+import { protectAdmin } from '../middleware/authMiddleware.js';
+import { receiveStudentPhoto } from '../middleware/studentPhoto.js';
+import { listStudents, saveStudent } from '../controllers/studentController.js';
 
 const router = Router();
 
@@ -19,6 +22,10 @@ router.use('/auth', authRoutes);
 
 // Admin management routes (Super Admin only: GET /api/admins, POST /api/admins, etc.)
 router.use('/admins', adminRoutes);
+
+router.get('/students', protectAdmin, listStudents);
+router.post('/students', protectAdmin, receiveStudentPhoto, saveStudent);
+router.patch('/students/:id', protectAdmin, receiveStudentPhoto, saveStudent);
 
 // Contact form submission endpoint (POST /api/contact)
 router.use('/contact', contactRoutes);

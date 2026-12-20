@@ -11,6 +11,9 @@
     "seed:clean": "node src/scripts/seedDatabase.js --clean",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "import:sheet": "node src/scripts/importFromGoogleSheet.js",
+    "import:students": "node src/scripts/importStudents.js",
+    "migrate:student-photos": "node src/scripts/importStudents.js --photos",
+    "test:students": "node --test test/importStudents.test.js test/studentApi.test.js",
     "test": "node src/scripts/testAll.js"
   },
   "keywords": [],
@@ -18,6 +21,7 @@
   "license": "ISC",
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
