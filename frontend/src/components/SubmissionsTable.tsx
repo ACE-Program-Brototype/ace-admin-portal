@@ -29,13 +29,15 @@ interface SubmissionsTableProps {
   onCallStatusChange?: (submission: ContactSubmission, callStatus: CallStatus) => void;
   sort?: string;
   onSortChange?: (newSort: string) => void;
+  gridClassName?: string;
 }
 
 export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   submissions,
   isLoading,
   onSelectSubmission,
-  onCallStatusChange
+  onCallStatusChange,
+  gridClassName = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
 }) => {
   const [localCallStatuses, setLocalCallStatuses] = useState<Record<string, CallStatus>>({});
 
@@ -64,7 +66,7 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className={`grid ${gridClassName} gap-4`}>
         {[...Array(6)].map((_, i) => (
           <div
             key={i}
@@ -104,7 +106,7 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className={`grid ${gridClassName} gap-4`}>
       {submissions.map((sub) => {
         const cfg = getStatusConfig(sub.status);
         const currentCallStatus = localCallStatuses[sub._id] ?? sub.callStatus ?? '';
@@ -112,7 +114,8 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
         return (
           <div
             key={sub._id}
-            className="bg-zinc-900/50 border border-zinc-800 hover:border-zinc-700/80 rounded-xl p-4 flex flex-col justify-between gap-4 transition-colors shadow-sm"
+            onClick={() => onSelectSubmission(sub)}
+            className="bg-zinc-900/50 border border-zinc-800 hover:border-zinc-700/80 rounded-xl p-4 flex flex-col justify-between gap-4 transition-colors shadow-sm cursor-pointer"
           >
             {/* Card Header: Name & Lifecycle Status */}
             <div className="flex items-start justify-between gap-3">
@@ -170,7 +173,10 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
 
             {/* Card Footer: Call Status Dropdown & View Details Button */}
             <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div
+                className="flex items-center gap-2 min-w-0"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <span className="text-[11px] text-zinc-500 whitespace-nowrap">Call:</span>
                 <select
                   value={currentCallStatus}
@@ -191,7 +197,10 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
 
               <button
                 type="button"
-                onClick={() => onSelectSubmission(sub)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectSubmission(sub);
+                }}
                 className="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer inline-flex items-center justify-center border border-zinc-700/40 flex-shrink-0"
                 title="View Details"
                 aria-label="View Details"

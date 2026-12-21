@@ -7,6 +7,7 @@ import { AdminLayout } from './components/AdminLayout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardOverviewPage } from './pages/DashboardOverviewPage';
 import { EnquiriesPage } from './pages/EnquiriesPage';
+import { EnquiryDetailPage } from './pages/EnquiryDetailPage';
 import { AdminsPage } from './pages/AdminsPage';
 
 const queryClient = new QueryClient({
@@ -36,6 +37,7 @@ export const App: React.FC = () => {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardOverviewPage />} />
               <Route path="/enquiries" element={<EnquiriesPage />} />
+              <Route path="/enquiries/:id" element={<EnquiryDetailPage />} />
               <Route
                 path="/admins"
                 element={
