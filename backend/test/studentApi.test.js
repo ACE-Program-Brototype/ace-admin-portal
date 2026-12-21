@@ -91,6 +91,7 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
     await request(id, 503, form());
     process.env.CLOUDINARY_URL = 'cloudinary://test:test@example';
     const upload = t.mock.method(cloudinary.uploader, 'upload', async (data, options) => {
+      assert.equal(options.asset_folder, process.env.CLOUDINARY_ASSET_FOLDER || 'ACE-students-images');
       assert.equal(data, 'data:image/png;base64,' + png.toString('base64'));
       return { public_id: options.public_id, secure_url: 'https://res.cloudinary.com/example/' + options.public_id };
     });

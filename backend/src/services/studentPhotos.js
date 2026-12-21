@@ -24,6 +24,7 @@ export async function uploadStudentPhoto({ buffer, mimetype }, key = randomUUID(
   const publicId = 'ace/students/' + key;
   const asset = await cloudinary.uploader.upload('data:' + mimetype + ';base64,' + buffer.toString('base64'), {
     resource_type: 'image', public_id: publicId, overwrite: false,
+    asset_folder: process.env.CLOUDINARY_ASSET_FOLDER || 'ACE-students-images',
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp']
   });
   if (asset.public_id !== publicId || !asset.secure_url?.startsWith('https://res.cloudinary.com/')) {

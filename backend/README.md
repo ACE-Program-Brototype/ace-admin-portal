@@ -270,6 +270,11 @@ not isolate this service.
 
 Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`
 in the ignored `backend/.env` and restart the API. A configured `CLOUDINARY_URL` takes precedence.
+For dynamic folders, set `CLOUDINARY_ASSET_FOLDER` to the Media Library folder
+(default `ACE-students-images`). Grant the application key Contributor access to
+that folder. The public ID prefix `ace/students/` is independent of the folder.
+Contributor access does not allow deletion. If a database write is rejected,
+an administrator may need to remove the unused upload.
 Authenticated admins can send one optional `photo` file with the student fields
 as multipart form data to `POST /api/students` or `PATCH /api/students/:id`.
 Multer buffers up to 5 MiB of JPEG, PNG or WebP in memory. The API saves
