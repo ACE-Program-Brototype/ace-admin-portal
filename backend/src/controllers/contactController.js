@@ -5,7 +5,34 @@ import {
   VALID_STATUS_TRANSITIONS
 } from '../models/ContactSubmission.js';
 import { syncToGoogleSheets } from '../services/googleSheetService.js';
+import {
+  CALL_STATUS_LABELS,
+  DEFAULT_CALL_STATUS,
+  formatCallStatus,
+  parseCallStatus
+} from '../utils/callStatus.js';
 import { logger } from '../utils/logger.js';
+
+const invalidCallStatusMessage =
+  `Invalid call status. Allowed values are: ${Object.values(CALL_STATUS_LABELS).join(', ')}`;
+
+const formatSubmission = (submission) => {
+  const doc = submission.toObject();
+  doc.callStatus = formatCallStatus(doc.callStatus);
+
+  if (!doc.statusHistory?.length) {
+    doc.statusHistory = [
+      {
+        status: doc.status || 'ENQUIRED',
+        previousStatus: null,
+        changedByName: 'Candidate (Form Submission)',
+        changedAt: doc.createdAt,
+        notes: doc.message || 'Initial contact enquiry'
+      }
+    ];
+  }
+  return doc;
+};
 
 // @desc    Submit contact / inquiry form (Validated & Sanitized via validateContactForm)
 // @route   POST /api/contact
@@ -103,6 +130,17 @@ export const getContactSubmissions = async (req, res, next) => {
 
     const query = {};
 
+    const { callStatus } = req.query;
+    if (callStatus !== undefined && callStatus !== 'all') {
+      const parsed = parseCallStatus(callStatus);
+      if (!parsed) {
+        return res.status(400).json({ success: false, message: invalidCallStatusMessage });
+      }
+
+      // Include null and missing values until the legacy data has been backfilled.
+      query.callStatus = parsed === DEFAULT_CALL_STATUS ? { $in: [parsed, null] } : parsed;
+    }
+
     // Filter by enquiry lifecycle status (ENQUIRED, CONNECTED, PREPARATION, SCHEDULED, REJECTED, SELECTED, ONBOARDED)
     if (req.query.lifecycleStatus && req.query.lifecycleStatus !== 'all') {
       query.status = req.query.lifecycleStatus.toUpperCase();
@@ -181,22 +219,7 @@ export const getContactSubmissions = async (req, res, next) => {
 
     const pages = Math.ceil(total / limit) || 1;
 
-    // Ensure statusHistory is always present with at least initial status
-    const formattedSubmissions = submissions.map((sub) => {
-      const doc = sub.toObject();
-      if (!doc.statusHistory || doc.statusHistory.length === 0) {
-        doc.statusHistory = [
-          {
-            status: doc.status || 'ENQUIRED',
-            previousStatus: null,
-            changedByName: 'Candidate (Form Submission)',
-            changedAt: doc.createdAt,
-            notes: doc.message || 'Initial contact enquiry'
-          }
-        ];
-      }
-      return doc;
-    });
+    const formattedSubmissions = submissions.map(formatSubmission);
 
     res.status(200).json({
       success: true,
@@ -234,22 +257,44 @@ export const getContactSubmissionById = async (req, res, next) => {
       });
     }
 
-    const doc = submission.toObject();
-    if (!doc.statusHistory || doc.statusHistory.length === 0) {
-      doc.statusHistory = [
-        {
-          status: doc.status || 'ENQUIRED',
-          previousStatus: null,
-          changedByName: 'Candidate (Form Submission)',
-          changedAt: doc.createdAt,
-          notes: doc.message || 'Initial contact enquiry'
-        }
-      ];
-    }
-
     res.status(200).json({
       success: true,
-      data: doc
+      data: formatSubmission(submission)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Set the latest call outcome without changing the enquiry lifecycle
+// @route   PATCH /api/contact/:id/call-status
+// @access  Private (Admin JWT required)
+export const updateEnquiryCallStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid submission ID format' });
+    }
+
+    const callStatus = parseCallStatus(req.body?.callStatus);
+    if (!callStatus) {
+      return res.status(400).json({ success: false, message: invalidCallStatusMessage });
+    }
+
+    const submission = await ContactSubmission.findByIdAndUpdate(
+      id,
+      { $set: { callStatus } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!submission) {
+      return res.status(404).json({ success: false, message: 'Contact submission not found' });
+    }
+
+    logger.success(`[Contact] Call status for ${id} set to ${callStatus} by admin ${req.user._id}`);
+    res.status(200).json({
+      success: true,
+      message: 'Call status updated successfully',
+      data: formatSubmission(submission)
     });
   } catch (error) {
     next(error);
@@ -378,6 +423,8 @@ export const updateEnquiryStatus = async (req, res, next) => {
     submission.statusHistory.push(historyItem);
     submission.markModified('statusHistory');
 
+    // A legacy document's schema default must never overwrite a concurrent call update.
+    submission.$ignore('callStatus');
     await submission.save();
 
     logger.success(
@@ -387,7 +434,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: `Enquiry status updated to ${newStatus} successfully`,
-      data: submission
+      data: formatSubmission(submission)
     });
   } catch (error) {
     logger.error(`[Contact Controller Error] updateEnquiryStatus: ${error.message}`);

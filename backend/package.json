@@ -14,6 +14,7 @@
     "import:students": "node src/scripts/importStudents.js",
     "migrate:student-photos": "node src/scripts/importStudents.js --photos",
     "test:students": "node --test test/importStudents.test.js test/studentApi.test.js",
+    "migrate:call-status": "node src/scripts/backfillEnquiryCallStatus.js",
     "test": "node src/scripts/testAll.js"
   },
   "keywords": [],
