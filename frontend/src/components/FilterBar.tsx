@@ -26,9 +26,11 @@ const STATUS_OPTIONS = [
   { id: 'ENQUIRED', label: 'Enquired' },
   { id: 'CONNECTED', label: 'Connected' },
   { id: 'PREPARATION', label: 'Preparation' },
+  { id: 'FORGE', label: 'Forge' },
   { id: 'SCHEDULED', label: 'Scheduled' },
   { id: 'SELECTED', label: 'Selected' },
   { id: 'REJECTED', label: 'Rejected' },
+  { id: 'REJECTED_ON_CALL', label: 'Rejected on Call' },
   { id: 'ONBOARDED', label: 'Onboarded' }
 ];
 

@@ -54,8 +54,10 @@ export type EnquiryLifecycleStatus =
   | 'ENQUIRED'
   | 'CONNECTED'
   | 'PREPARATION'
+  | 'FORGE'
   | 'SCHEDULED'
   | 'REJECTED'
+  | 'REJECTED_ON_CALL'
   | 'SELECTED'
   | 'ONBOARDED';
 
