@@ -377,7 +377,8 @@ export const updateEnquiryStatus = async (req, res, next) => {
     }
 
     const trimmedMeetLink = meetLink !== undefined ? (meetLink ? meetLink.trim() : '') : undefined;
-    const trimmedFeedback = feedback ? feedback.trim() : '';
+    const isDecisionStatus = newStatus === 'SELECTED' || newStatus === 'REJECTED';
+    const trimmedFeedback = isDecisionStatus && feedback ? feedback.trim() : '';
     const trimmedNotes = notes ? notes.trim() : '';
 
     const isScheduledChanged =
@@ -406,6 +407,8 @@ export const updateEnquiryStatus = async (req, res, next) => {
     }
     if (trimmedFeedback) {
       submission.feedback = trimmedFeedback;
+    } else if (isStatusChanged && newStatus !== 'ONBOARDED') {
+      submission.feedback = '';
     }
 
     // Record history
