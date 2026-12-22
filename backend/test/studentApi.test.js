@@ -61,9 +61,11 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
   assert.equal(result.data.length, 1);
   assert.equal(result.page, 2);
 
-  const imported = new Student({ ...profile, sourceKey: 'ace-web:sample' });
-  imported.$locals.initialImport = true;
-  await imported.save();
+  // Simulate an existing profile that predates mandatory ACE IDs.
+  const legacy = { ...profile, sourceKey: 'ace-web:sample' };
+  await assert.rejects(new Student(legacy).validate(), /aceId/);
+  const { insertedId } = await Student.collection.insertOne(legacy);
+  const imported = await Student.findById(insertedId);
   await request(imported.id, 200, { name: 'Updated' });
   const incomplete = await request('?incomplete=true', 200);
   assert.equal(incomplete.total, 1);
@@ -72,6 +74,12 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
   await request(imported.id, 409, { aceId: 'ACE100' });
   await request(imported.id, 200, { aceId: 'ACE999' });
   assert.equal((await request('?incomplete=true', 200)).total, 0);
+
+  await t.test('concurrent submissions reserve an ACE ID only once', async () => {
+    const results = await Promise.allSettled([1, 2].map(() => Student.create({ ...profile, aceId: 'ACE102' })));
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    assert.equal(results.find(r => r.status === 'rejected').reason.code, 11000);
+  });
 
   await t.test('multipart photo create, replace, rejection and cleanup', async t => {
     const original = process.env;
@@ -114,4 +122,19 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
     await request(added.id, 200, { name: 'Renamed' });
     assert.equal((await Student.findById(added.id)).photoUrl, changed.photoUrl);
   });
+});
+
+test('student IDs and profile links are validated', async () => {
+  const sample = { name: 'Test student', batch: 'BCE123', stack: 'MERN' };
+  for (const aceId of [undefined, '', 'ACE099', 'ACE1000', 'ACE10a', 'ace123']) {
+    await assert.rejects(new Student({ ...sample, aceId }).validate(), /aceId/);
+  }
+  for (const aceId of ['ACE100', 'ACE999']) {
+    const manual = new Student({ ...sample, aceId });
+    await manual.validate();
+    assert.equal(manual.isIncomplete, false);
+  }
+  for (const bad of [{ github: 'javascript:void(0)' }, { email: 'incomplete' }, { batch: '' }]) {
+    await assert.rejects(new Student({ ...sample, aceId: 'ACE100', ...bad }).validate());
+  }
 });

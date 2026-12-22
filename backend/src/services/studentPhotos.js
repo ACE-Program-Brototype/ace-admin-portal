@@ -19,9 +19,9 @@ async function getCloudinary() {
   return cloudinary;
 }
 
-export async function uploadStudentPhoto({ buffer, mimetype }, key = randomUUID()) {
+export async function uploadStudentPhoto({ buffer, mimetype }) {
   const cloudinary = await getCloudinary();
-  const publicId = 'ace/students/' + key;
+  const publicId = 'ace/students/' + randomUUID();
   const asset = await cloudinary.uploader.upload('data:' + mimetype + ';base64,' + buffer.toString('base64'), {
     resource_type: 'image', public_id: publicId, overwrite: false,
     asset_folder: process.env.CLOUDINARY_ASSET_FOLDER || 'ACE-students-images',

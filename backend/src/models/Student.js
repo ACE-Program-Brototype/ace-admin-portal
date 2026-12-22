@@ -18,7 +18,7 @@ const studentSchema = new mongoose.Schema({
     trim: true,
     match: /^ACE[1-9]\d{2}$/,
     required() {
-      return !this.sourceKey || (this.isNew && !this.$locals.initialImport);
+      return this.isNew || !this.sourceKey || this.isModified('aceId');
     }
   },
   name: { type: String, trim: true, required: true },

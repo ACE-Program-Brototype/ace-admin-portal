@@ -283,27 +283,9 @@ Cloudinary's HTTPS URL and public ID in MongoDB. Omitting the file keeps the
 existing image. Replacing it leaves the previous Cloudinary asset intact.
 Text-only requests also accept JSON. Clients cannot set photo URLs directly.
 
-## Import ACE students
+## ACE student profiles
 
-Run these commands from `backend/`. The import uses `MONGODB_URI` and writes
-only to `ace.students`. Its [11 source profiles](https://github.com/ACE-Program-Brototype/ace-web/blob/ffda21166b3aaa065103a06e7eabea672feca6dc/src/constants/studentsDatas.js)
-are frozen in `src/scripts/aceWebStudents.json`. The original WebP files
-come from the same revision. Neither command runs on server startup.
-
-1. Run `npm run import:students -- --dry-run` to validate pending profiles and
-   compare each photo with its SHA-256 digest. The preview makes no writes.
-2. Run `npm run import:students`. Expect `distinct` to be 11. The importer
-   inserts each source key once, including the original photo URL. Repeating
-   this step should report zero inserts and leave all edits intact.
-3. Configure the intended Cloudinary account as described above.
-   Run `npm run migrate:student-photos -- --dry-run` to count unchanged source
-   photos and verify their contents without uploading.
-4. Run `npm run migrate:student-photos`. This uses stable public IDs under
-   `ace/students/` with overwrite disabled. It verifies the delivered bytes
-   before saving the HTTPS URL and public ID. If interrupted, rerun the command.
-   It skips photos already migrated, replaced or removed by an admin.
-
-Imported records omit ACE ID and email. The model reports `isIncomplete` until
+Existing students may have no ACE ID yet. The model reports `isIncomplete` until
 an admin supplies an ACE ID. New students require an ID from `ACE100` through
 `ACE999`. Keep `sourceKey` internal and use the MongoDB document ID for edits.
 
