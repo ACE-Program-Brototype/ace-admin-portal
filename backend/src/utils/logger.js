@@ -1,45 +1,23 @@
-const colors = {
-  reset: '\x1b[0m',
-  dim: '\x1b[2m',
-  cyan: '\x1b[36m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  red: '\x1b[31m',
-  magenta: '\x1b[35m'
-};
-
-const formatMessage = (level, color, message, meta) => {
-  const timestamp = new Date().toISOString();
-  const levelTag = `${color}[${level}]${colors.reset}`;
-  const timeTag = `${colors.dim}${timestamp}${colors.reset}`;
-
-  if (meta !== undefined) {
-    const metaString =
-      typeof meta === 'object'
-        ? `\n${JSON.stringify(meta, null, 2)}`
-        : ` ${meta}`;
-    return `${timeTag} ${levelTag} ${message}${metaString}`;
+// Event names are constants. Never serialize exception objects, request paths or bodies.
+export function createLogger(output = console, env = process.env) {
+  function log(level, event, meta = {}) {
+    if (level === 'debug' && env.NODE_ENV === 'production') return;
+    const { status, requestId, count, port, durationMs } = meta;
+    const message = typeof event === 'string' && /^[a-zA-Z ]{1,80}$/.test(event) ? event : 'Application event';
+    output[level](JSON.stringify({ time: new Date().toISOString(), level, message,
+      status: Number.isInteger(status) ? status : undefined,
+      requestId: /^[a-f0-9-]{36}$/i.test(requestId) ? requestId : undefined,
+      durationMs: Number.isFinite(durationMs) ? durationMs : undefined,
+      count: Number.isInteger(count) ? count : undefined,
+      port: Number.isInteger(port) ? port : undefined }));
   }
+  return {
+    info: (event, meta) => log('info', event, meta),
+    success: (event, meta) => log('info', event, meta),
+    warn: (event, meta) => log('warn', event, meta),
+    error: (event, meta) => log('error', event, meta),
+    debug: (event, meta) => log('debug', event, meta)
+  };
+}
 
-  return `${timeTag} ${levelTag} ${message}`;
-};
-
-export const logger = {
-  info: (message, meta) => {
-    console.log(formatMessage('INFO', colors.cyan, message, meta));
-  },
-  success: (message, meta) => {
-    console.log(formatMessage('SUCCESS', colors.green, message, meta));
-  },
-  warn: (message, meta) => {
-    console.warn(formatMessage('WARN', colors.yellow, message, meta));
-  },
-  error: (message, meta) => {
-    console.error(formatMessage('ERROR', colors.red, message, meta));
-  },
-  debug: (message, meta) => {
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(formatMessage('DEBUG', colors.magenta, message, meta));
-    }
-  }
-};
+export const logger = createLogger();

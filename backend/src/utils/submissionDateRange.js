@@ -20,7 +20,7 @@ export function submissionDateRange(startDate, endDate) {
   if (Number.isNaN(start) || Number.isNaN(end) || start > end) return null;
 
   const range = {};
-  if (start !== undefined) range.$gte = new Date(start);
-  if (end !== undefined) range.$lt = new Date(end + DAY);
+  if (start !== undefined) range.from = new Date(start);
+  if (end !== undefined) range.until = new Date(end + DAY);
   return range;
 }
