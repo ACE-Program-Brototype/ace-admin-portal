@@ -53,6 +53,7 @@ export type CallStatus = 'Connect' | 'Not Connect' | 'Follow up Required';
 export type EnquiryLifecycleStatus =
   | 'ENQUIRED'
   | 'CONNECTED'
+  | 'FOLLOW_UP_REQUIRED'
   | 'PREPARATION'
   | 'FORGE'
   | 'SCHEDULED'

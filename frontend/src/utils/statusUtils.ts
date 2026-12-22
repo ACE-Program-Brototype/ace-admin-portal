@@ -3,6 +3,7 @@ import { EnquiryLifecycleStatus } from '../types';
 export const ALL_ENQUIRY_STATUSES: EnquiryLifecycleStatus[] = [
   'ENQUIRED',
   'CONNECTED',
+  'FOLLOW_UP_REQUIRED',
   'PREPARATION',
   'FORGE',
   'SCHEDULED',
@@ -13,10 +14,27 @@ export const ALL_ENQUIRY_STATUSES: EnquiryLifecycleStatus[] = [
 ];
 
 export const VALID_STATUS_TRANSITIONS: Record<EnquiryLifecycleStatus, EnquiryLifecycleStatus[]> = {
-  ENQUIRED: ['CONNECTED', 'REJECTED_ON_CALL'],
-  CONNECTED: ['PREPARATION', 'FORGE', 'SCHEDULED', 'REJECTED', 'REJECTED_ON_CALL'],
-  PREPARATION: ['FORGE', 'SCHEDULED', 'REJECTED'],
-  FORGE: ['SCHEDULED', 'SELECTED', 'REJECTED'],
+  ENQUIRED: ['CONNECTED', 'FOLLOW_UP_REQUIRED', 'REJECTED_ON_CALL'],
+  CONNECTED: [
+    'FOLLOW_UP_REQUIRED',
+    'PREPARATION',
+    'FORGE',
+    'SCHEDULED',
+    'REJECTED',
+    'REJECTED_ON_CALL'
+  ],
+  FOLLOW_UP_REQUIRED: [
+    'CONNECTED',
+    'PREPARATION',
+    'FORGE',
+    'SCHEDULED',
+    'SELECTED',
+    'REJECTED',
+    'REJECTED_ON_CALL',
+    'ONBOARDED'
+  ],
+  PREPARATION: ['FOLLOW_UP_REQUIRED', 'FORGE', 'SCHEDULED', 'REJECTED'],
+  FORGE: ['FOLLOW_UP_REQUIRED', 'SCHEDULED', 'SELECTED', 'REJECTED'],
   SCHEDULED: ['SELECTED', 'REJECTED'],
   SELECTED: ['ONBOARDED'],
   REJECTED: ['CONNECTED'],
@@ -43,6 +61,12 @@ export const STATUS_CONFIG: Record<EnquiryLifecycleStatus, StatusConfig> = {
     badgeClass: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/25',
     dotClass: 'bg-indigo-400',
     description: 'Admin established initial contact with candidate'
+  },
+  FOLLOW_UP_REQUIRED: {
+    label: 'Follow Up Required',
+    badgeClass: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/25',
+    dotClass: 'bg-yellow-400',
+    description: 'Candidate requires a follow-up before next stage'
   },
   PREPARATION: {
     label: 'Preparation',

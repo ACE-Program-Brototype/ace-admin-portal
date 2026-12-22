@@ -7,7 +7,11 @@ import {
   EnquiryLifecycleStatus,
   UpdateEnquiryStatusPayload
 } from '../types';
-import { ALL_ENQUIRY_STATUSES, getStatusConfig } from '../utils/statusUtils';
+import {
+  ALL_ENQUIRY_STATUSES,
+  VALID_STATUS_TRANSITIONS,
+  getStatusConfig
+} from '../utils/statusUtils';
 import {
   ArrowLeft,
   Calendar,
@@ -62,6 +66,10 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
 
   const currentStatus = (submission.status || 'ENQUIRED') as EnquiryLifecycleStatus;
   const statusCfg = getStatusConfig(currentStatus);
+  const allowedNextStatuses = VALID_STATUS_TRANSITIONS[currentStatus] || [];
+  const availableStatusOptions = ALL_ENQUIRY_STATUSES.filter(
+    (target) => target === currentStatus || allowedNextStatuses.includes(target)
+  );
   const isStudent = submission.isBrototypeStudent === 'yes';
 
   const [selectedTargetStatus, setSelectedTargetStatus] = useState<EnquiryLifecycleStatus>(currentStatus);
@@ -129,9 +137,15 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
       return;
     }
 
+    if (selectedTargetStatus !== currentStatus && !allowedNextStatuses.includes(selectedTargetStatus)) {
+      setErrorMessage(
+        `Invalid status transition from "${statusCfg.label}" to "${getStatusConfig(selectedTargetStatus).label}".`
+      );
+      return;
+    }
+
     const payload: UpdateEnquiryStatusPayload = {
-      status: selectedTargetStatus,
-      adminOverride: true
+      status: selectedTargetStatus
     };
 
     if (selectedTargetStatus === 'SCHEDULED') {
@@ -372,14 +386,15 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
                 <select
                   id="detail-status-select"
                   value={selectedTargetStatus}
+                  disabled={allowedNextStatuses.length === 0}
                   onChange={(e) => {
                     setSelectedTargetStatus(e.target.value as EnquiryLifecycleStatus);
                     setFeedbackError(null);
                     setErrorMessage(null);
                   }}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9"
+                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {ALL_ENQUIRY_STATUSES.map((target) => {
+                  {availableStatusOptions.map((target) => {
                     const cfg = getStatusConfig(target);
                     const isCurrent = target === currentStatus;
                     return (

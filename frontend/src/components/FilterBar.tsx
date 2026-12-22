@@ -25,6 +25,7 @@ const STATUS_OPTIONS = [
   { id: 'all', label: 'All Statuses' },
   { id: 'ENQUIRED', label: 'Enquired' },
   { id: 'CONNECTED', label: 'Connected' },
+  { id: 'FOLLOW_UP_REQUIRED', label: 'Follow Up Required' },
   { id: 'PREPARATION', label: 'Preparation' },
   { id: 'FORGE', label: 'Forge' },
   { id: 'SCHEDULED', label: 'Scheduled' },
