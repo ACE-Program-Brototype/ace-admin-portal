@@ -1,3 +1,5 @@
+import { createAdminService } from './services/adminService.js';
+import { adminController } from './controllers/adminController.js';
 import { authSettings } from './config/env.js';
 import { adminRepository } from './repositories/adminRepository.js';
 import { adminAccess } from './policies/adminAccess.js';
@@ -16,6 +18,7 @@ export function dependencies(env, { photos = createPhotos(env) } = {}) {
   const auth = createAuthService(adminRepository, tokenProvider(settings), access);
   return {
     auth: authController(auth),
+    admins: adminController(createAdminService(adminRepository, access)),
     guards: authMiddleware(auth, access),
     students: studentController(createStudentService(studentRepository, photos))
   };

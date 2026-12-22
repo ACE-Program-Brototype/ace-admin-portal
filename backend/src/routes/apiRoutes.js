@@ -12,7 +12,7 @@ export function apiRoutes(handlers) {
     status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime()
   }));
   router.use('/auth', authRoutes(handlers.auth, protectAdmin));
-  router.use('/admins', adminRoutes(handlers.guards));
+  router.use('/admins', adminRoutes(handlers.admins, handlers.guards));
   router.use('/students', studentRoutes(handlers.students, protectAdmin));
   router.use('/contact', contacts);
   router.use('/contact-form', contacts);

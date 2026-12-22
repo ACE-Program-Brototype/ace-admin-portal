@@ -1,3 +1,4 @@
+import { Admin } from '../src/models/Admin.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { api } from './helpers/api.js';
@@ -38,6 +39,13 @@ test('public endpoints, authentication, management and access control', async t 
   const details = await asRoot('GET', path, 200);
   assert.equal(details.data.phone, '123');
   assert.equal(details.data.password, undefined);
+  await asRoot('GET', 'admins/invalid', 400);
+  await asRoot('PUT', path, 409, { email: credentials.email });
+  const readHash = async () => (await Admin.findById(data.id).select('+password')).password;
+  const previous = await readHash();
+  await asRoot('PUT', path, 200, { role: 'Peer', email: 'new@example.org' });
+  assert.equal(await readHash(), previous);
+  await asRoot('PUT', path, 200, { email: profile.email });
   const updated = { password: 'Updated!42', phone: '', name: 'Changed' };
   const edit = await asRoot('PUT', path, 200, updated);
   assert.equal(edit.data.phone, '');
@@ -46,6 +54,9 @@ test('public endpoints, authentication, management and access control', async t 
   await request('POST', '/api/auth/login', 200, { ...profile, ...updated });
   const blocked = await asRoot('PATCH', path + '/toggle-block', 200, {});
   assert.equal(blocked.data.isBlocked, true);
+  const filtered = await asRoot('GET', 'admins?status=blocked&search=Peer&sort=unknown', 200);
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.data[0].password, undefined);
   await request('POST', '/api/auth/login', 403, { ...profile, ...updated });
   await request('GET', '/api/auth/me', 403, undefined, login.token);
   await asRoot('PATCH', path + '/toggle-block', 200, { isBlocked: false });

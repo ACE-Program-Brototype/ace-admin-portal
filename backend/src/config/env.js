@@ -23,3 +23,9 @@ export const rootEmail = env => required(env, 'ADMIN_EMAIL').trim().toLowerCase(
 export function authSettings(env) {
   return { secret: required(env, 'JWT_SECRET'), expiresIn: env.JWT_EXPIRES_IN || '7d', root: rootEmail(env) };
 }
+
+export function passwordRounds(env = process.env) {
+  const rounds = Number(env.BCRYPT_SALT_ROUNDS || 10);
+  if (!Number.isInteger(rounds) || rounds < 4 || rounds > 31) throw new Error('Invalid BCRYPT_SALT_ROUNDS');
+  return rounds;
+}
