@@ -13,7 +13,7 @@
     "sync:test-db": "node src/scripts/cloneToTestDb.js",
     "import:sheet": "node src/scripts/importFromGoogleSheet.js",
     "test:students": "node --test test/studentApi.test.js",
-    "test": "node src/scripts/testAll.js"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [],
   "author": "",
