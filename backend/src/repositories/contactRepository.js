@@ -63,5 +63,18 @@ export const contactRepository = {
         return (await document.save()).toObject();
       }
     };
+  },
+  async recordSyncSuccess(id, at) {
+    return recordSync(id, { sheetSyncStatus: 'synced', sheetSyncedAt: at, sheetSyncError: null });
+  },
+  async recordSyncFailure(id, reason) {
+    return recordSync(id, { sheetSyncStatus: 'failed', sheetSyncError: reason.slice(0, 200) });
   }
 };
+
+async function recordSync(id, fields) {
+  const result = await ContactSubmission.updateOne({ _id: id }, {
+    $set: fields, $inc: { sheetSyncAttempts: 1 }
+  });
+  if (!result.matchedCount) throw new Error('Missing submission');
+}

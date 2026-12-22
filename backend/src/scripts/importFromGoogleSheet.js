@@ -1,23 +1,10 @@
 import dotenv from 'dotenv';
-dotenv.config();
-
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { googleSheetsClient } from '../providers/googleSheetsClient.js';
 import { connectDB } from '../config/db.js';
 import { ContactSubmission } from '../models/ContactSubmission.js';
 import { logger } from '../utils/logger.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const GOOGLE_SHEET_CSV_URL =
-  process.env.GOOGLE_SHEET_CSV_URL ||
-  'https://docs.google.com/spreadsheets/d/1dWZ2KGRJfwgMZeGGF6fNXVbOr4ZfRTcZVEgS7NKWOMg/export?format=csv';
-
-/**
- * Standard RFC 4180 CSV parser that handles multiline quotes and commas inside fields.
- */
+dotenv.config();
 function parseCSV(text) {
   const rows = [];
   let row = [];
@@ -82,28 +69,7 @@ function parseTimestamp(ts) {
 
 export const importFromGoogleSheet = async () => {
   await connectDB();
-
-  logger.info(`[Import] Fetching CSV data from Google Sheet...`);
-  let csvText = '';
-
-  try {
-    const response = await fetch(GOOGLE_SHEET_CSV_URL);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status} ${response.statusText}`);
-    }
-    csvText = await response.text();
-    logger.success(`[Import] Successfully fetched CSV from Google Sheet directly.`);
-  } catch (fetchError) {
-    logger.warn(`[Import] Direct fetch failed: ${fetchError.message}. Checking local fallback cache...`);
-    const fallbackPath = path.join(__dirname, 'sheet_data.csv');
-    if (fs.existsSync(fallbackPath)) {
-      csvText = fs.readFileSync(fallbackPath, 'utf8');
-      logger.info(`[Import] Using cached fallback CSV file.`);
-    } else {
-      throw new Error(`Failed to fetch Google Sheet and no local fallback available: ${fetchError.message}`);
-    }
-  }
-
+  const csvText = await googleSheetsClient(process.env).fetchCsv();
   const rawRows = parseCSV(csvText);
   if (rawRows.length <= 1) {
     logger.warn(`[Import] No data rows found in Google Sheet.`);
@@ -205,4 +171,3 @@ if (process.argv[1] && process.argv[1].endsWith('importFromGoogleSheet.js')) {
       process.exit(1);
     });
 }
-
