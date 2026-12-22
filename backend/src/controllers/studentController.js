@@ -32,7 +32,8 @@ export async function listStudents(req, res, next) {
     const total = await Student.countDocuments(filter);
     const pages = Math.ceil(total / Number(limit));
     const current = Math.min(Number(page), pages || 1);
-    const data = await Student.find(filter).select('-sourceKey -photoPublicId -__v')
+    const data = await Student.find(filter)
+      .select('aceId name batch stack email github linkedin photoUrl createdAt updatedAt')
       .sort({ createdAt: -1, _id: -1 }).skip((current - 1) * Number(limit)).limit(Number(limit));
     res.json({ success: true, data, total, pages, page: current });
   } catch (error) {

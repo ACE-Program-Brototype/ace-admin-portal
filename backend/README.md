@@ -287,7 +287,7 @@ Text-only requests also accept JSON. Clients cannot set photo URLs directly.
 
 Existing students may have no ACE ID yet. The model reports `isIncomplete` until
 an admin supplies an ACE ID. New students require an ID from `ACE100` through
-`ACE999`. Keep `sourceKey` internal and use the MongoDB document ID for edits.
+`ACE999`. Use the MongoDB document ID for edits.
 
 `npm run test:students` uses a temporary collection on local MongoDB at
 `127.0.0.1:27017` and simulates Cloudinary uploads.

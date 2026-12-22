@@ -11,14 +11,13 @@ function isWebUrl(value) {
 }
 
 const studentSchema = new mongoose.Schema({
-  // Internal migration identity only. Never derive this from an editable profile field.
-  sourceKey: { type: String, immutable: true, match: /^ace-web:[a-z]+$/ },
   aceId: {
     type: String,
     trim: true,
     match: /^ACE[1-9]\d{2}$/,
     required() {
-      return this.isNew || !this.sourceKey || this.isModified('aceId');
+      // Allow unrelated edits to existing profiles that still lack an ID.
+      return this.isNew || this.isModified('aceId');
     }
   },
   name: { type: String, trim: true, required: true },
@@ -37,9 +36,6 @@ studentSchema.virtual('isIncomplete').get(function () {
 
 studentSchema.index({ aceId: 1 }, {
   unique: true, partialFilterExpression: { aceId: { $type: 'string' } }
-});
-studentSchema.index({ sourceKey: 1 }, {
-  unique: true, partialFilterExpression: { sourceKey: { $type: 'string' } }
 });
 
 export const Student = mongoose.model('Student', studentSchema);

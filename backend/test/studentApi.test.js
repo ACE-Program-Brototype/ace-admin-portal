@@ -46,7 +46,7 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
 
   const profile = { name: 'Test Student', batch: 'BCR306', stack: 'C++', email: 'same@example.org' };
   await request('', 400, profile);
-  await request('', 400, { ...profile, sourceKey: 'ace-web:fake' });
+  await request('', 400, { ...profile, aceId: 'ACE100', photoPublicId: 'invalid' });
   await request('', 400, { ...profile, aceId: 'ACE099' });
   const { id } = await request('', 201, { ...profile, aceId: 'ACE100' });
   await request('', 409, { ...profile, aceId: 'ACE100' });
@@ -62,7 +62,7 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
   assert.equal(result.page, 2);
 
   // Simulate an existing profile that predates mandatory ACE IDs.
-  const legacy = { ...profile, sourceKey: 'ace-web:sample' };
+  const legacy = { ...profile, internalNote: 'private' };
   await assert.rejects(new Student(legacy).validate(), /aceId/);
   const { insertedId } = await Student.collection.insertOne(legacy);
   const imported = await Student.findById(insertedId);
@@ -70,9 +70,11 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
   const incomplete = await request('?incomplete=true', 200);
   assert.equal(incomplete.total, 1);
   assert.equal(incomplete.data[0].name, 'Updated');
-  assert.equal(incomplete.data[0].sourceKey, undefined);
+  assert.equal(incomplete.data[0].internalNote, undefined);
+  assert.equal(incomplete.data[0].isIncomplete, true);
   await request(imported.id, 409, { aceId: 'ACE100' });
   await request(imported.id, 200, { aceId: 'ACE999' });
+  await request(imported.id, 400, { aceId: '' });
   assert.equal((await request('?incomplete=true', 200)).total, 0);
 
   await t.test('concurrent submissions reserve an ACE ID only once', async () => {
