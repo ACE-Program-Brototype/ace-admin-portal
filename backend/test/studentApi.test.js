@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { test } from 'node:test';
-import express from 'express';
-import mongoose from 'mongoose';
 import { Student } from '../src/models/Student.js';
-import { receiveStudentPhoto } from '../src/middleware/studentPhoto.js';
-import { v2 as cloudinary } from 'cloudinary';
-import { hasCloudinaryConfig } from '../src/services/studentPhotos.js';
+import { api } from './helpers/api.js';
+import { hasCloudinaryConfig } from '../src/config/photos.js';
+import { createPhotos } from '../src/providers/studentPhotos.js';
+import { createStudentService } from '../src/services/studentService.js';
+import { StudentWriteError } from '../src/utils/studentWriteError.js';
+import { parseStudentList } from '../src/validators/student.js';
 
 test('Cloudinary accepts a URL or all three account settings', () => {
   const keys = { CLOUDINARY_API_KEY: '123', CLOUDINARY_API_SECRET: 'test' };
@@ -14,34 +14,15 @@ test('Cloudinary accepts a URL or all three account settings', () => {
   assert.equal(hasCloudinaryConfig({ ...keys, CLOUDINARY_CLOUD_NAME: 'example' }), true);
   assert.equal(hasCloudinaryConfig({ CLOUDINARY_URL: 'cloudinary://test:test@example' }), true);
 });
-import { listStudents, saveStudent } from '../src/controllers/studentController.js';
 
 test('student HTTP handlers with isolated local MongoDB', async t => {
-  const database = 'ace_students_test_' + new mongoose.Types.ObjectId();
-  await mongoose.connect('mongodb://127.0.0.1:27017/' + database, { serverSelectionTimeoutMS: 3000 });
-  t.after(async () => {
-    await Student.collection.drop();
-    await mongoose.disconnect();
-  });
-  await Student.init();
-  const app = express();
-  app.use(express.json());
-  app.get('/', listStudents);
-  app.post('/', receiveStudentPhoto, saveStudent);
-  app.patch('/:id', receiveStudentPhoto, saveStudent);
-  const server = app.listen(0, '127.0.0.1');
-  t.after(() => server.close());
-  await once(server, 'listening');
-
-  async function request(path, status, body) {
-    const response = await fetch('http://127.0.0.1:' + server.address().port + '/' + path, {
-      method: body ? (path ? 'PATCH' : 'POST') : 'GET',
-      headers: body instanceof FormData ? {} : { 'Content-Type': 'application/json' },
-      body: body instanceof FormData ? body : JSON.stringify(body)
-    });
-    const result = await response.json();
-    assert.equal(response.status, status, JSON.stringify(result));
-    return result;
+  const env = { CLOUDINARY_ASSET_FOLDER: 'test-folder' };
+  const uploader = {};
+  const photos = createPhotos(env, async () => uploader);
+  const { asRoot } = await api(t, { photos });
+  function request(path, status, body) {
+    const method = body ? (path ? 'PATCH' : 'POST') : 'GET';
+    return asRoot(method, 'students/' + path, status, body);
   }
 
   const profile = { name: 'Test Student', batch: 'BCR306', stack: 'C++', email: 'same@example.org' };
@@ -84,12 +65,6 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
   });
 
   await t.test('multipart photo create, replace, rejection and cleanup', async t => {
-    const original = process.env;
-    process.env = { ...original };
-    delete process.env.CLOUDINARY_API_SECRET;
-    t.after(() => {
-      process.env = original;
-    });
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ+QAAAAASUVORK5CYII=', 'base64');
     function form(fields = {}, bytes = png) {
       const data = new FormData();
@@ -97,16 +72,22 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
       data.set('photo', new Blob([bytes], { type: 'image/png' }), 'test.png');
       return data;
     }
-    delete process.env.CLOUDINARY_URL;
     await request(id, 503, form());
-    process.env.CLOUDINARY_URL = 'cloudinary://test:test@example';
-    const upload = t.mock.method(cloudinary.uploader, 'upload', async (data, options) => {
-      assert.equal(options.asset_folder, process.env.CLOUDINARY_ASSET_FOLDER || 'ACE-students-images');
-      assert.equal(data, 'data:image/png;base64,' + png.toString('base64'));
+    env.CLOUDINARY_URL = 'cloudinary://test:test@example';
+    const upload = uploader.upload = t.mock.fn( async (data, options) => {
+      assert.equal(options.asset_folder, env.CLOUDINARY_ASSET_FOLDER);
+      assert.equal(options.overwrite, false);
+      assert.equal(options.cloud_name, 'example');
+      if (data.startsWith('data:image/png')) assert.equal(data, 'data:image/png;base64,' + png.toString('base64'));
       return { public_id: options.public_id, secure_url: 'https://res.cloudinary.com/example/' + options.public_id };
     });
-    const destroy = t.mock.method(cloudinary.uploader, 'destroy', async () => ({}));
+    const destroy = uploader.destroy = t.mock.fn( async () => ({}));
     await request(id, 400, form({}, 'not an image'));
+    await request(id, 400, form({}, ''));
+    const multiple = form();
+    multiple.append('photo', multiple.get('photo'));
+    await request(id, 400, multiple);
+    await request(id, 400, form({a:1,b:2,c:3,d:4,e:5,f:6,g:7,h:8}));
     await request(id, 413, form({}, Buffer.alloc(5 * 1024 * 1024 + 1)));
     await request('', 400, form(profile));
     assert.equal(upload.mock.callCount(), 0);
@@ -117,6 +98,11 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
     await request(added.id, 200, form());
     const changed = await Student.findById(added.id);
     assert.notEqual(changed.photoUrl, first.photoUrl);
+    for (const [type, bytes] of [['image/jpeg', Buffer.from('ffd8ff', 'hex')], ['image/webp', 'RIFFxxxxWEBP']]) {
+      const other = form();
+      other.set('photo', new Blob([bytes], { type }), 'photo');
+      await request(id, 200, other);
+    }
     await request('', 409, creation);
     assert.equal(destroy.mock.callCount(), 1);
     upload.mock.mockImplementation(async () => { throw new Error('Upload failed'); });
@@ -136,7 +122,23 @@ test('student IDs and profile links are validated', async () => {
     await manual.validate();
     assert.equal(manual.isIncomplete, false);
   }
-  for (const bad of [{ github: 'javascript:void(0)' }, { email: 'incomplete' }, { batch: '' }]) {
+  for (const bad of [{ github: 'javascript:void(0)' }, { github: 'https://test:pass@example.org' }, { linkedin: 'broken' }, { email: 'incomplete' }, { batch: '' }]) {
     await assert.rejects(new Student({ ...sample, aceId: 'ACE100', ...bad }).validate());
   }
+});
+
+test('invalid paging, cleanup refusal and uncertain writes', async () => {
+  for (const limit of [[], '0', '1.2', '101', 2]) assert.throws(() => parseStudentList({ limit }));
+  const removed = [];
+  let failure = new StudentWriteError(true, 'aceId');
+  const students = { prepareCreate: () => ({ validate() {}, commit() { throw failure; } }) };
+  const photos = {
+    configured: () => true, upload: async () => ({ photoPublicId: 'new' }),
+    discard(id) { removed.push(id); throw new Error('unavailable'); }
+  };
+  const service = createStudentService(students, photos);
+  await assert.rejects(service.persistStudent(null, {}, {}), { status: 409 });
+  failure = new Error('timeout');
+  await assert.rejects(service.persistStudent(null, {}, {}), /timeout/);
+  assert.deepEqual(removed, ['new']);
 });
