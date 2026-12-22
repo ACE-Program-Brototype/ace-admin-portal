@@ -24,7 +24,8 @@ export async function api(t) {
   process.env.ADMIN_EMAIL = credentials.email;
   process.env.JWT_SECRET = randomUUID();
   process.env.BCRYPT_SALT_ROUNDS = '4';
-  const { default: app } = await import('../../src/app.js');
+  const { createApp } = await import('../../src/app.js');
+  const app = createApp({ logRequests: false });
   await localDatabase(t);
   await Admin.create({ ...credentials, isSuperAdmin: true });
   const server = app.listen(0, '127.0.0.1');
