@@ -6,3 +6,8 @@ export const generateAccessToken = (payload) => {
 
   return jwt.sign(payload, secret, { expiresIn });
 };
+
+export const verifyAccessToken = (token) => {
+  const secret = process.env.JWT_SECRET || 'ace_admin_portal_default_secret_key';
+  return jwt.verify(token, secret);
+};

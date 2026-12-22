@@ -36,3 +36,19 @@ export const loginStudent = async (req, res, next) => {
     return next(error);
   }
 };
+
+// @desc    Student logout (clears auth cookie)
+// @route   POST /api/auth/students/logout
+// @access  Public
+export const logoutStudent = (req, res) => {
+  res.clearCookie(process.env.STUDENT_TOKEN_COOKIE || 'studentToken', {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax'
+  });
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    message: MESSAGES.AUTH.LOGOUT_SUCCESS
+  });
+};
