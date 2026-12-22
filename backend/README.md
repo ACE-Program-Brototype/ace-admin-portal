@@ -149,6 +149,7 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
   - `limit`: Items per page (default: 20, max: 100)
   - `status`: Filter by sheet sync status (`pending`, `synced`, `failed`)
   - `lifecycleStatus`: Filter by enquiry stage, such as `ENQUIRED`
+  - `startDate` and `endDate`: Inclusive submission dates in IST (UTC+05:30). Either can be omitted. Use `YYYY-MM-DD`, e.g. `?startDate=2026-12-01&endDate=2026-12-31`. ISO timestamps select the corresponding IST day. Invalid or reversed ranges return HTTP 400.
   - `callStatus`: Filter by the latest call outcome using a label or database value below. Omit or use `all` to include every outcome.
   - `isBrototypeStudent`: Filter by student status (`yes`, `no`)
   - `search`: Keyword search over name, email, phone, batchNumber

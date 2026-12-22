@@ -1,3 +1,4 @@
+import { submissionDateRange } from '../utils/submissionDateRange.js';
 import mongoose from 'mongoose';
 import {
   ContactSubmission,
@@ -173,24 +174,11 @@ export const getContactSubmissions = async (req, res, next) => {
 
     // Date range filter for submitted date (createdAt)
     if (req.query.startDate || req.query.endDate) {
-      query.createdAt = {};
-      if (req.query.startDate) {
-        const start = new Date(req.query.startDate);
-        if (!isNaN(start.getTime())) {
-          start.setHours(0, 0, 0, 0);
-          query.createdAt.$gte = start;
-        }
+      const range = submissionDateRange(req.query.startDate, req.query.endDate);
+      if (!range) {
+        return res.status(400).json({ success: false, message: 'Invalid submission date range' });
       }
-      if (req.query.endDate) {
-        const end = new Date(req.query.endDate);
-        if (!isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          query.createdAt.$lte = end;
-        }
-      }
-      if (Object.keys(query.createdAt).length === 0) {
-        delete query.createdAt;
-      }
+      query.createdAt = range;
     }
 
     // Filter by domain
@@ -334,19 +322,12 @@ export const updateEnquiryStatus = async (req, res, next) => {
     }
 
     const currentStatus = submission.status || 'ENQUIRED';
-
-    // Disallow updating to the exact same status
-    if (newStatus === currentStatus) {
-      return res.status(400).json({
-        success: false,
-        message: `Enquiry is already in "${currentStatus}" status`
-      });
-    }
+    const isStatusChanged = newStatus !== currentStatus;
 
     // Validate transition (Admins can override via UI, while strict workflow applies otherwise)
     const allowedTransitions = VALID_STATUS_TRANSITIONS[currentStatus] || [];
     const isOverride = req.body.adminOverride === true || req.query.override === 'true';
-    if (!isOverride && !allowedTransitions.includes(newStatus)) {
+    if (isStatusChanged && !isOverride && !allowedTransitions.includes(newStatus)) {
       return res.status(400).json({
         success: false,
         message: `Invalid status transition from "${currentStatus}" to "${newStatus}". Allowed transitions from "${currentStatus}" are: ${
@@ -383,16 +364,36 @@ export const updateEnquiryStatus = async (req, res, next) => {
       }
     }
 
+    const trimmedMeetLink = meetLink !== undefined ? (meetLink ? meetLink.trim() : '') : undefined;
+    const trimmedFeedback = feedback ? feedback.trim() : '';
+    const trimmedNotes = notes ? notes.trim() : '';
+
+    const isScheduledChanged =
+      newStatus === 'SCHEDULED' &&
+      (!submission.scheduledAt ||
+        parsedScheduledAt.getTime() !== new Date(submission.scheduledAt).getTime() ||
+        (trimmedMeetLink !== undefined && trimmedMeetLink !== (submission.meetLink || '')));
+    const isFeedbackChanged =
+      Boolean(trimmedFeedback) && trimmedFeedback !== (submission.feedback || '');
+    const hasNotes = Boolean(trimmedNotes);
+
+    if (!isStatusChanged && !isScheduledChanged && !isFeedbackChanged && !hasNotes) {
+      return res.status(400).json({
+        success: false,
+        message: `Enquiry is already in "${currentStatus}" status with no new evaluation changes`
+      });
+    }
+
     // Apply status and fields
     submission.status = newStatus;
     if (newStatus === 'SCHEDULED') {
       submission.scheduledAt = parsedScheduledAt;
-      if (meetLink !== undefined) {
-        submission.meetLink = meetLink ? meetLink.trim() : '';
+      if (trimmedMeetLink !== undefined) {
+        submission.meetLink = trimmedMeetLink;
       }
     }
-    if (feedback && feedback.trim()) {
-      submission.feedback = feedback.trim();
+    if (trimmedFeedback) {
+      submission.feedback = trimmedFeedback;
     }
 
     // Record history
@@ -403,10 +404,10 @@ export const updateEnquiryStatus = async (req, res, next) => {
       changedByName: req.user?.name || req.user?.email || 'Admin',
       changedByEmail: req.user?.email || '',
       changedAt: new Date(),
-      feedback: feedback ? feedback.trim() : '',
-      notes: notes ? notes.trim() : '',
+      feedback: trimmedFeedback,
+      notes: trimmedNotes,
       scheduledAt: parsedScheduledAt,
-      meetLink: meetLink ? meetLink.trim() : ''
+      meetLink: trimmedMeetLink || ''
     };
 
     if (!submission.statusHistory || submission.statusHistory.length === 0) {

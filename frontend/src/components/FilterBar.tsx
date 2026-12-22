@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, RotateCw, X, Calendar, SlidersHorizontal } from 'lucide-react';
+import { Search, RotateCw, X, SlidersHorizontal } from 'lucide-react';
+
+import { DateCombobox } from './DateCombobox';
+import { dateBounds, dateError, emptyDates } from '../utils/submissionDates';
+import type { SubmissionDates } from '../types';
 
 interface FilterBarProps {
   search: string;
@@ -9,10 +13,8 @@ interface FilterBarProps {
   onStatusFilterChange: (value: string) => void;
   studentFilter: string;
   onStudentFilterChange: (value: string) => void;
-  startDate: string;
-  onStartDateChange: (value: string) => void;
-  endDate: string;
-  onEndDateChange: (value: string) => void;
+  dates: SubmissionDates;
+  onApplyDates: (dates: SubmissionDates) => void;
   sort: string;
   onSortChange: (value: string) => void;
   onRefresh: () => void;
@@ -26,9 +28,11 @@ const STATUS_OPTIONS = [
   { id: 'ENQUIRED', label: 'Enquired' },
   { id: 'CONNECTED', label: 'Connected' },
   { id: 'PREPARATION', label: 'Preparation' },
+  { id: 'FORGE', label: 'Forge' },
   { id: 'SCHEDULED', label: 'Scheduled' },
   { id: 'SELECTED', label: 'Selected' },
   { id: 'REJECTED', label: 'Rejected' },
+  { id: 'REJECTED_ON_CALL', label: 'Rejected on Call' },
   { id: 'ONBOARDED', label: 'Onboarded' }
 ];
 
@@ -52,10 +56,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onStatusFilterChange,
   studentFilter,
   onStudentFilterChange,
-  startDate,
-  onStartDateChange,
-  endDate,
-  onEndDateChange,
+  dates,
+  onApplyDates,
   sort,
   onSortChange,
   onRefresh,
@@ -64,6 +66,20 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   hasActiveFilters
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
+
+  const [draft, setDraft] = useState(dates);
+  const error = dateError(draft);
+  const { startDate, endDate } = dateBounds(dates);
+  const hasDraft = Boolean(draft.year || draft.month || draft.startDate || draft.endDate);
+
+  const apply = () => {
+    if (error) return;
+    const { mode, year, month, startDate, endDate } = draft;
+    onApplyDates(mode === 'calendar'
+      ? { ...emptyDates, year, month }
+      : { ...emptyDates, mode, startDate, endDate });
+    setIsOpen(false);
+  };
 
   // Close drawer on Escape key
   useEffect(() => {
@@ -125,7 +141,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         {/* Filter (Equalizer) Button */}
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={() => {
+            setDraft(dates);
+            setIsOpen(true);
+          }}
           className={`relative inline-flex items-center justify-center space-x-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer select-none ${
             activeDrawerFiltersCount > 0
               ? 'bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20 shadow-xs'
@@ -273,52 +292,46 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   </div>
                 </div>
 
-                {/* 3. Submission Date Range */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-zinc-300 font-semibold uppercase tracking-wider text-[11px]">
-                      Submission Date Range
-                    </label>
-                    {(startDate || endDate) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onStartDateChange('');
-                          onEndDateChange('');
-                        }}
-                        className="text-[11px] text-zinc-400 hover:text-zinc-200 underline cursor-pointer"
-                      >
-                        Clear dates
+                <fieldset className="space-y-3 min-w-0">
+                  <legend className="text-zinc-300 font-semibold uppercase tracking-wider text-[11px]">
+                    Submission date (IST)
+                  </legend>
+                  <div className="flex gap-1 p-1 bg-zinc-900 rounded-xl">
+                    {(['calendar', 'range'] as const).map(mode => (
+                      <button key={mode} type="button" aria-pressed={draft.mode === mode}
+                        onClick={() => setDraft({ ...draft, mode })}
+                        className={`flex-1 py-2 rounded-lg text-xs font-medium cursor-pointer ${
+                          draft.mode === mode ? 'text-amber-400 bg-zinc-800' : 'text-zinc-400 hover:text-white'
+                        }`}>
+                        {mode === 'calendar' ? 'Year & Month' : 'Custom Date Range'}
                       </button>
-                    )}
+                    ))}
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <span className="text-[11px] text-zinc-500 block">From</span>
-                      <div className="relative">
-                        <Calendar className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="date"
-                          value={startDate}
-                          onChange={(e) => onStartDateChange(e.target.value)}
-                          className="w-full pl-8 pr-2 py-1.5 bg-zinc-900/80 border border-zinc-800 rounded-lg text-xs text-zinc-200 [color-scheme:dark] focus:outline-none focus:border-zinc-600 transition cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[11px] text-zinc-500 block">To</span>
-                      <div className="relative">
-                        <Calendar className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="date"
-                          value={endDate}
-                          onChange={(e) => onEndDateChange(e.target.value)}
-                          className="w-full pl-8 pr-2 py-1.5 bg-zinc-900/80 border border-zinc-800 rounded-lg text-xs text-zinc-200 [color-scheme:dark] focus:outline-none focus:border-zinc-600 transition cursor-pointer"
-                        />
-                      </div>
-                    </div>
+                    {draft.mode === 'calendar' ? (
+                      <>
+                        <DateCombobox label="Year" value={draft.year} onChange={year => setDraft({ ...draft, year })} />
+                        <DateCombobox label="Month" value={draft.month} onChange={month => setDraft({ ...draft, month })} />
+                      </>
+                    ) : (
+                      (['startDate', 'endDate'] as const).map(field => (
+                        <label key={field} className="min-w-0 text-[11px] text-zinc-400">
+                          {field === 'startDate' ? 'From' : 'To'}
+                          <input type="date" value={draft[field]}
+                            onChange={event => setDraft({ ...draft, [field]: event.target.value })}
+                            className="mt-1 block w-full min-w-0 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 px-2 py-2 text-xs [color-scheme:dark]" />
+                        </label>
+                      ))
+                    )}
                   </div>
-                </div>
+                  {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
+                  {hasDraft && (
+                    <button type="button" onClick={() => setDraft({ ...emptyDates, mode: draft.mode })}
+                      className="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer">
+                      Clear dates
+                    </button>
+                  )}
+                </fieldset>
 
                 {/* 4. Sort Order */}
                 <div className="space-y-2.5">
@@ -363,18 +376,22 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               <div className="p-4 border-t border-zinc-800 bg-zinc-950/60 flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={onReset}
-                  disabled={!hasActiveFilters}
+                  onClick={() => {
+                    setDraft(emptyDates);
+                    onReset();
+                  }}
+                  disabled={!hasActiveFilters && !hasDraft}
                   className="px-3.5 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Reset All
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="flex-1 py-2 px-4 text-xs font-semibold text-zinc-950 bg-zinc-100 hover:bg-white rounded-xl transition shadow-xs cursor-pointer text-center"
+                  onClick={apply}
+                  disabled={Boolean(error)}
+                  className="disabled:opacity-50 disabled:cursor-not-allowed flex-1 py-2 px-4 text-xs font-semibold text-zinc-950 bg-zinc-100 hover:bg-white rounded-xl transition shadow-xs cursor-pointer text-center"
                 >
-                  Done
+                  Apply
                 </button>
               </div>
             </div>

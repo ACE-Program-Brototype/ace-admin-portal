@@ -4,19 +4,23 @@ export const ALL_ENQUIRY_STATUSES: EnquiryLifecycleStatus[] = [
   'ENQUIRED',
   'CONNECTED',
   'PREPARATION',
+  'FORGE',
   'SCHEDULED',
   'SELECTED',
   'REJECTED',
+  'REJECTED_ON_CALL',
   'ONBOARDED'
 ];
 
 export const VALID_STATUS_TRANSITIONS: Record<EnquiryLifecycleStatus, EnquiryLifecycleStatus[]> = {
-  ENQUIRED: ['CONNECTED'],
-  CONNECTED: ['PREPARATION', 'SCHEDULED', 'REJECTED'],
-  PREPARATION: ['SCHEDULED', 'REJECTED'],
+  ENQUIRED: ['CONNECTED', 'REJECTED_ON_CALL'],
+  CONNECTED: ['PREPARATION', 'FORGE', 'SCHEDULED', 'REJECTED', 'REJECTED_ON_CALL'],
+  PREPARATION: ['FORGE', 'SCHEDULED', 'REJECTED'],
+  FORGE: ['SCHEDULED', 'SELECTED', 'REJECTED'],
   SCHEDULED: ['SELECTED', 'REJECTED'],
   SELECTED: ['ONBOARDED'],
   REJECTED: ['CONNECTED'],
+  REJECTED_ON_CALL: ['CONNECTED'],
   ONBOARDED: []
 };
 
@@ -46,6 +50,12 @@ export const STATUS_CONFIG: Record<EnquiryLifecycleStatus, StatusConfig> = {
     dotClass: 'bg-amber-400',
     description: 'Candidate preparing for evaluation / interview'
   },
+  FORGE: {
+    label: 'Forge',
+    badgeClass: 'bg-orange-500/10 text-orange-400 border-orange-500/25',
+    dotClass: 'bg-orange-400',
+    description: 'Candidate is in Forge stage'
+  },
   SCHEDULED: {
     label: 'Scheduled',
     badgeClass: 'bg-purple-500/10 text-purple-400 border-purple-500/25',
@@ -63,6 +73,12 @@ export const STATUS_CONFIG: Record<EnquiryLifecycleStatus, StatusConfig> = {
     badgeClass: 'bg-rose-500/10 text-rose-400 border-rose-500/25',
     dotClass: 'bg-rose-400',
     description: 'Candidate was rejected with documented feedback'
+  },
+  REJECTED_ON_CALL: {
+    label: 'Rejected on Call',
+    badgeClass: 'bg-red-500/10 text-red-400 border-red-500/25',
+    dotClass: 'bg-red-400',
+    description: 'Candidate was rejected during initial call'
   },
   ONBOARDED: {
     label: 'Onboarded',

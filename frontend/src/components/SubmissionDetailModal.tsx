@@ -1,3 +1,4 @@
+import { formatSubmissionTime } from '../utils/submissionDates';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ContactSubmission } from '../types';
@@ -7,7 +8,6 @@ import {
   Calendar,
   Video,
   ExternalLink,
-  Edit3
 } from 'lucide-react';
 
 interface SubmissionDetailModalProps {
@@ -18,8 +18,7 @@ interface SubmissionDetailModalProps {
 
 export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
   submission,
-  onClose,
-  onUpdateStatus
+  onClose
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -85,16 +84,6 @@ export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
           </div>
 
           <div className="flex items-center space-x-2">
-            {onUpdateStatus && (
-              <button
-                type="button"
-                onClick={() => onUpdateStatus(submission)}
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs rounded-lg transition shadow-sm cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Change Status</span>
-              </button>
-            )}
             <button
               onClick={onClose}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
@@ -139,7 +128,7 @@ export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
             )}
             <div>
               <span className="text-zinc-500 block text-[11px] mb-0.5">Submitted Date</span>
-              <span className="font-mono text-zinc-300">{formatDateTime(submission.createdAt)}</span>
+              <span className="font-mono text-zinc-300">{formatSubmissionTime(submission.createdAt)}</span>
             </div>
           </div>
 
