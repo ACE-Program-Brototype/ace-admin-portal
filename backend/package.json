@@ -12,6 +12,7 @@
     "seed:admin": "node src/scripts/seedAdmin.js",
     "sync:test-db": "node src/scripts/cloneToTestDb.js",
     "import:sheet": "node src/scripts/importFromGoogleSheet.js",
+    "test:students": "node --test test/studentApi.test.js",
     "test": "node src/scripts/testAll.js"
   },
   "keywords": [],
@@ -19,6 +20,7 @@
   "license": "ISC",
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

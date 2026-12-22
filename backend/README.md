@@ -64,9 +64,11 @@ ace-backend/
 ## Endpoint Specification
 
 ### `POST /api/auth/login`
+
 Admin JWT authentication endpoint. Accepts `application/json`.
 
 #### Payload:
+
 ```json
 {
   "email": "admin@ace.com",
@@ -75,6 +77,7 @@ Admin JWT authentication endpoint. Accepts `application/json`.
 ```
 
 #### Success Response (`200 OK`):
+
 ```json
 {
   "success": true,
@@ -90,14 +93,17 @@ Admin JWT authentication endpoint. Accepts `application/json`.
 ```
 
 ### `GET /api/auth/me`
+
 Protected admin profile endpoint. Requires `Authorization: Bearer <token>` header.
 
 ---
 
 ### `POST /api/contact`
+
 Accepts `application/json` or `multipart/form-data` (`FormData`).
 
 #### Payload for Brototype Student (`isBrototypeStudent: "yes"`):
+
 ```json
 {
   "name": "John Doe",
@@ -111,6 +117,7 @@ Accepts `application/json` or `multipart/form-data` (`FormData`).
 ```
 
 #### Payload for Non-Brototype Student (`isBrototypeStudent: "no"`):
+
 ```json
 {
   "name": "Alex Rivera",
@@ -122,6 +129,7 @@ Accepts `application/json` or `multipart/form-data` (`FormData`).
 ```
 
 #### Success Response (`201 Created`):
+
 ```json
 {
   "success": true,
@@ -139,6 +147,7 @@ Accepts `application/json` or `multipart/form-data` (`FormData`).
 ---
 
 ### `GET /api/contact`
+
 Protected endpoint for authenticated admin. Lists submitted contact forms with pagination, status filtering, and search.
 
 - **Headers**: `Authorization: Bearer <token>`
@@ -147,11 +156,14 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
   - `limit`: Items per page (default: 20, max: 100)
   - `status`: Filter by sheet sync status (`pending`, `synced`, `failed`)
   - `lifecycleStatus`: Filter by enquiry stage, such as `ENQUIRED`
+  - `startDate` and `endDate`: Inclusive submission dates in IST (UTC+05:30). Either can be omitted. Use `YYYY-MM-DD`, e.g. `?startDate=2026-12-01&endDate=2026-12-31`. ISO timestamps select the corresponding IST day. Invalid or reversed ranges return HTTP 400.
+  - `callStatus`: Filter by the latest call outcome using a label or database value below. Omit or use `all` to include every outcome.
   - `isBrototypeStudent`: Filter by student status (`yes`, `no`)
   - `search`: Keyword search over name, email, phone, batchNumber
   - `sort`: Sort expression (default: `-createdAt`)
 
 #### Success Response (`200 OK`):
+
 ```json
 {
   "success": true,
@@ -180,13 +192,40 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
 ```
 
 ### `GET /api/contact/:id`
+
 Protected endpoint for authenticated admin. Retrieves a single submission by its MongoDB ID. Requires `Authorization: Bearer <token>`.
 
 ---
+
+## Student photo uploads
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`
+in the ignored `backend/.env` and restart the API. A configured `CLOUDINARY_URL` takes precedence.
+For dynamic folders, set `CLOUDINARY_ASSET_FOLDER` to the Media Library folder
+(default `ACE-students-images`). Grant the application key Contributor access to
+that folder. The public ID prefix `ace/students/` is independent of the folder.
+Contributor access does not allow deletion. If a database write is rejected,
+an administrator may need to remove the unused upload.
+Authenticated admins can send one optional `photo` file with the student fields
+as multipart form data to `POST /api/students` or `PATCH /api/students/:id`.
+Multer buffers up to 5 MiB of JPEG, PNG or WebP in memory. The API saves
+Cloudinary's HTTPS URL and public ID in MongoDB. Omitting the file keeps the
+existing image. Replacing it leaves the previous Cloudinary asset intact.
+Text-only requests also accept JSON. Clients cannot set photo URLs directly.
+
+## ACE student profiles
+
+Existing students may have no ACE ID yet. The model reports `isIncomplete` until
+an admin supplies an ACE ID. New students require an ID from `ACE100` through
+`ACE999`. Use the MongoDB document ID for edits.
+
+`npm run test:students` uses a temporary collection on local MongoDB at
+`127.0.0.1:27017` and simulates Cloudinary uploads.
 
 ## Run Locally
 
 ```bash
 npm run dev
 ```
+
 Server listens on `http://localhost:5001`.

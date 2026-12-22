@@ -1,3 +1,4 @@
+import { submissionDateRange } from '../utils/submissionDateRange.js';
 import mongoose from 'mongoose';
 import {
   ContactSubmission,
@@ -152,24 +153,11 @@ export const getContactSubmissions = async (req, res, next) => {
 
     // Date range filter for submitted date (createdAt)
     if (req.query.startDate || req.query.endDate) {
-      query.createdAt = {};
-      if (req.query.startDate) {
-        const start = new Date(req.query.startDate);
-        if (!isNaN(start.getTime())) {
-          start.setHours(0, 0, 0, 0);
-          query.createdAt.$gte = start;
-        }
+      const range = submissionDateRange(req.query.startDate, req.query.endDate);
+      if (!range) {
+        return res.status(400).json({ success: false, message: 'Invalid submission date range' });
       }
-      if (req.query.endDate) {
-        const end = new Date(req.query.endDate);
-        if (!isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          query.createdAt.$lte = end;
-        }
-      }
-      if (Object.keys(query.createdAt).length === 0) {
-        delete query.createdAt;
-      }
+      query.createdAt = range;
     }
 
     // Filter by domain
