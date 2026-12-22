@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { fetchSubmissions } from '../api/submissions';
 import { StatsCards } from '../components/StatsCards';
+import { TodaysMeetings } from '../components/TodaysMeetings';
 import { TopDomainsChart } from '../components/TopDomainsChart';
 import { SubmissionsTable } from '../components/SubmissionsTable';
 import { Inbox, ArrowRight, Sparkles } from 'lucide-react';
@@ -14,7 +15,7 @@ export const DashboardOverviewPage: React.FC = () => {
 
   // Fetch recent submissions (first 50 for analytics and recent activity)
   const { data, isLoading } = useQuery({
-    queryKey: ['dashboard-overview'],
+    queryKey: ['dashboard-overview', 'recent'],
     queryFn: () =>
       fetchSubmissions({
         page: 1,
@@ -23,9 +24,36 @@ export const DashboardOverviewPage: React.FC = () => {
     staleTime: 1000 * 20
   });
 
+  // Fetch scheduled submissions to display today's evaluation meetings
+  const { data: scheduledData, isLoading: isLoadingScheduled } = useQuery({
+    queryKey: ['dashboard-overview', 'scheduled-today'],
+    queryFn: () =>
+      fetchSubmissions({
+        page: 1,
+        limit: 100,
+        status: 'SCHEDULED',
+        sort: 'scheduledAt'
+      }),
+    staleTime: 1000 * 20
+  });
+
   const submissions = data?.data || [];
   const total = data?.total || 0;
   const recentSubmissions = submissions.slice(0, 6);
+
+  const now = new Date();
+  const todaysMeetings = (scheduledData?.data || [])
+    .filter((sub) => {
+      if (sub.status !== 'SCHEDULED' || !sub.scheduledAt) return false;
+      const d = new Date(sub.scheduledAt);
+      if (Number.isNaN(d.getTime())) return false;
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    })
+    .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime());
 
   // Calculate domain breakdown for Brototype students
   const domainCounts = submissions.reduce((acc, curr) => {
@@ -77,6 +105,15 @@ export const DashboardOverviewPage: React.FC = () => {
         </h2>
         <StatsCards total={total} submissions={submissions} isLoading={isLoading} />
       </div>
+
+      {/* Today's Scheduled Evaluation Meetings */}
+      <TodaysMeetings
+        meetings={todaysMeetings}
+        isLoading={isLoadingScheduled}
+        onSelectSubmission={(sub) =>
+          navigate(`/enquiries/${sub._id}`, { state: { submission: sub } })
+        }
+      />
 
       {/* Top Student Domains Bar Chart */}
       <TopDomainsChart domains={sortedDomains} isLoading={isLoading} />
