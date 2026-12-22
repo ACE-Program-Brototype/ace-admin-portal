@@ -78,3 +78,17 @@ test('IST calendar boundaries on the database query', async t => {
   assert.deepEqual(result.data.map(row => Date.parse(row.createdAt)), times.slice(1, 3).map(Date.parse));
   await asRoot('GET', 'contact?startDate=2026-02-30', 400);
 });
+
+test('legacy history appears on read and is materialized once on edit', async t => {
+  const { asRoot } = await api(t);
+  const { insertedId } = await ContactSubmission.collection.insertOne({
+    ...general, isBrototypeStudent: 'no', statusHistory: [], createdAt: new Date()
+  });
+  const path = 'contact/' + insertedId;
+  assert.equal((await asRoot('GET', path, 200)).data.statusHistory.length, 1);
+  assert.equal((await ContactSubmission.findById(insertedId)).statusHistory.length, 0);
+  await asRoot('PATCH', path + '/status', 200, { status: 'connected' });
+  const result = await asRoot('PATCH', path + '/status', 200, { status: 'CONNECTED', notes: 'Reviewed' });
+  assert.equal(result.data.statusHistory.length, 3);
+  assert.match(result.data.statusHistory[0].changedByName, /Candidate/);
+});

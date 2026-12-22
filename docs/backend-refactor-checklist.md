@@ -148,9 +148,9 @@ Mount the same four contact operations on /api/contact-form. GET / and GET /api/
 
 ### 7. Enquiry statistics and lifecycle
 
-- [ ] **F021** [contactController.js L199](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/controllers/contactController.js#L199) · `byStatus reduce` — Extract initialStatusCounts inside summarizeContactStats. Test ten zero-filled keys, category totals and empty pages.
-- [ ] **F023** [contactController.js L276](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/controllers/contactController.js#L276) · `updateEnquiryStatus` — Delegate to contactService.updateLifecycle → prepareLifecycleEdit and commitLifecycle. Cover the full transition grid, schedule, notes, override, feedback retention and audit.
-- [ ] **F042** [ContactSubmission.js L173](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/models/ContactSubmission.js#L173) · `statusHistory default` — Keep per-document statusHistory default factory. Verify independent arrays, initial system entry and model timestamp.
+- [x] **F021** [contactController.js L199](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/controllers/contactController.js#L199) · `byStatus reduce` — Extract initialStatusCounts inside summarizeContactStats. Test ten zero-filled keys, category totals and empty pages. **(P7)**
+- [x] **F023** [contactController.js L276](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/controllers/contactController.js#L276) · `updateEnquiryStatus` — Delegate to contactService.updateLifecycle → prepareLifecycleEdit and commitLifecycle. Cover the full transition grid, schedule, notes, override, feedback retention and audit. **(P7)**
+- [x] **F042** [ContactSubmission.js L173](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/models/ContactSubmission.js#L173) · `statusHistory default` — Keep per-document statusHistory default factory. Verify independent arrays, initial system entry and model timestamp. **(P7)**
 
 ### 8. Sheets integration
 
@@ -183,7 +183,7 @@ Mount the same four contact operations on /api/contact-form. GET / and GET /api/
 - [x] **W03** [adminRoutes.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/routes/adminRoutes.js) — retain both guards on all six bindings, including PUT edits and the distinct PATCH toggle. Test ordinary admin denial and super-admin access. **(P5)**
 - [x] **W04** [contactRoutes.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/routes/contactRoutes.js) — preserve the public multipart form, three protected operations, both mount paths and validation errors. Update obsolete route comments. Test the current lifecycle endpoint only. **(P6)**
 - [x] **W05** [apiRoutes.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/routes/apiRoutes.js) — extract studentRoutes.js, split POST and PATCH handlers and keep authorization ahead of file handling. Verify no duplicate mounts, clients cannot write photo URLs directly, and /health stays available. **(P3)**
-- [ ] **W06** [app.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/app.js) and proposed dependencies.js — construct repositories, clients, services, controllers and routers in one place. No implicit connection or network effect from module imports. Inject test doubles without modifying global environment state.
+- [x] **W06** [app.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/src/app.js) and proposed dependencies.js — construct repositories, clients, services, controllers and routers in one place. No implicit connection or network effect from module imports. Inject test doubles without modifying global environment state. **(P7)**
 - [ ] **W07** Add a shared Express 4 async wrapper and typed error mapping. Add a repeatable dependency check for model imports and database driver calls in HTTP and service modules. Keep an explicit exception list for connection bootstrap, model declarations and isolated fixtures.
 - [x] **W08** [studentApi.test.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/test/studentApi.test.js) — retain the five existing backend checks, including subtests. Migrate tests to injected clients, use real middleware for route coverage and retain independent MongoDB index tests. **(P3)**
 - [ ] **W09** [package.json](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c96/backend/package.json) — keep public npm entry points working, separate local test suites from operational commands, and verify a clean install. Change lockfile only for real dependency changes.
@@ -250,3 +250,7 @@ F008–F014, W03 use adminController → createAdminService → adminRepository.
 ### P6 · refactor: isolate contact intake, filtered reads and IST dates
 
 F018–F020, F022 use presenters/contact, contactService and contactRepository.listPage with one shared filter. F038–F039 use parseContactForm and canonicalDomain. F092–F093 retain the IST calculation and now return from/until bounds. W04 and C07 preserve both paths and remove the disabled sync block. All 17 tests passed. The expanded contact suites also verified combined filters, 400/404 detail, duplicate handling and zero automatic provider calls.
+
+### P7 · refactor: isolate enquiry transitions, history and filtered statistics
+
+F021 uses summarizeContactStats and initialStatusCounts. F023 uses contactService.updateLifecycle, policies/lifecycle and prepareLifecycleEdit.commitLifecycle. F042 retains the independent model default. W06 now composes all HTTP dependencies. All 21 tests passed including 100 pairs with both override modes, legacy history read/write, schedule edits, feedback, notes and zero counts.

@@ -49,5 +49,19 @@ export const contactRepository = {
       ])
     ]);
     return { total, submissions: submissions.map(row => row.toObject()), groupedStats };
+  },
+  async prepareLifecycleEdit(id) {
+    const document = await ContactSubmission.findById(id);
+    if (!document) return null;
+    return {
+      row: document.toObject(),
+      async commitLifecycle(fields, additions) {
+        document.set(fields);
+        document.statusHistory ??= [];
+        document.statusHistory.push(...additions);
+        document.markModified('statusHistory');
+        return (await document.save()).toObject();
+      }
+    };
   }
 };
