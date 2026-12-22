@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { protectAdmin, requireSuperAdmin } from '../middleware/authMiddleware.js';
 import {
   getAdmins,
   createAdmin,
@@ -9,7 +8,8 @@ import {
   deleteAdmin
 } from '../controllers/adminController.js';
 
-const router = Router();
+export function adminRoutes({ protectAdmin, requireSuperAdmin }) {
+  const router = Router();
 
 // Restrict all admin management routes to authenticated Super Admins
 router.use(protectAdmin, requireSuperAdmin);
@@ -25,5 +25,5 @@ router.route('/:id')
 
 router.patch('/:id/toggle-block', toggleBlockAdmin);
 
-export default router;
-
+  return router;
+}

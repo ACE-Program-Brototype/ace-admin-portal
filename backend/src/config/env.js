@@ -12,3 +12,14 @@ export function readSettings(env = process.env) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
   return { port, database: databaseSettings(env), env };
 }
+
+export function required(env, key) {
+  if (!env[key]?.trim()) throw new Error(key + ' is required');
+  return env[key];
+}
+
+export const rootEmail = env => required(env, 'ADMIN_EMAIL').trim().toLowerCase();
+
+export function authSettings(env) {
+  return { secret: required(env, 'JWT_SECRET'), expiresIn: env.JWT_EXPIRES_IN || '7d', root: rootEmail(env) };
+}

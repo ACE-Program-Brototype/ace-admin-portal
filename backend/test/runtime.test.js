@@ -8,7 +8,7 @@ import { errorHandler, publicError } from '../src/middleware/errorHandler.js';
 import { getAllowedOrigins } from '../src/config/corsOptions.js';
 
 test('startup, CORS, health, error response and idempotent shutdown', async t => {
-  const env = { CLIENT_URL: 'https://one.test/', ALLOWED_ORIGINS: ' https://one.test///,https://two.test, ' };
+  const env = { ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'testing', CLIENT_URL: 'https://one.test/', ALLOWED_ORIGINS: ' https://one.test///,https://two.test, ' };
   assert.equal(getAllowedOrigins(env).size, 2);
   assert.equal(getAllowedOrigins({}).size, 0);
   const calls = [];

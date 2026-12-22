@@ -21,11 +21,9 @@ export async function localDatabase(t) {
 
 export async function api(t, providers) {
   const credentials = { email: randomUUID() + '@example.test', password: randomUUID() };
-  process.env.ADMIN_EMAIL = credentials.email;
-  process.env.JWT_SECRET = randomUUID();
-  process.env.BCRYPT_SALT_ROUNDS = '4';
+  const env = { ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
   const { createApp } = await import('../../src/app.js');
-  const app = createApp({ logRequests: false, providers });
+  const app = createApp({ env, logRequests: false, providers });
   await localDatabase(t);
   await Admin.create({ ...credentials, isSuperAdmin: true });
   const server = app.listen(0, '127.0.0.1');

@@ -1,19 +1,20 @@
 import { Router } from 'express';
-import contactRoutes from './contactRoutes.js';
-import authRoutes from './authRoutes.js';
-import adminRoutes from './adminRoutes.js';
-import { protectAdmin } from '../middleware/authMiddleware.js';
+import { contactRoutes } from './contactRoutes.js';
+import { authRoutes } from './authRoutes.js';
+import { adminRoutes } from './adminRoutes.js';
 import { studentRoutes } from './studentRoutes.js';
 
 export function apiRoutes(handlers) {
+  const { protectAdmin } = handlers.guards;
+  const contacts = contactRoutes(protectAdmin);
   const router = Router();
   router.get('/health', (req, res) => res.json({
     status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime()
   }));
-  router.use('/auth', authRoutes);
-  router.use('/admins', adminRoutes);
+  router.use('/auth', authRoutes(handlers.auth, protectAdmin));
+  router.use('/admins', adminRoutes(handlers.guards));
   router.use('/students', studentRoutes(handlers.students, protectAdmin));
-  router.use('/contact', contactRoutes);
-  router.use('/contact-form', contactRoutes);
+  router.use('/contact', contacts);
+  router.use('/contact-form', contacts);
   return router;
 }
