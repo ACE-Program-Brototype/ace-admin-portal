@@ -1,3 +1,6 @@
+import { contactController } from './controllers/contactController.js';
+import { createContactService } from './services/contactService.js';
+import { contactRepository } from './repositories/contactRepository.js';
 import { createAdminService } from './services/adminService.js';
 import { adminController } from './controllers/adminController.js';
 import { authSettings } from './config/env.js';
@@ -18,6 +21,7 @@ export function dependencies(env, { photos = createPhotos(env) } = {}) {
   const auth = createAuthService(adminRepository, tokenProvider(settings), access);
   return {
     auth: authController(auth),
+    contacts: contactController(createContactService(contactRepository)),
     admins: adminController(createAdminService(adminRepository, access)),
     guards: authMiddleware(auth, access),
     students: studentController(createStudentService(studentRepository, photos))

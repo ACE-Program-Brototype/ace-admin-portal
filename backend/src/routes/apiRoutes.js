@@ -6,7 +6,7 @@ import { studentRoutes } from './studentRoutes.js';
 
 export function apiRoutes(handlers) {
   const { protectAdmin } = handlers.guards;
-  const contacts = contactRoutes(protectAdmin);
+  const contacts = contactRoutes(handlers.contacts, protectAdmin);
   const router = Router();
   router.get('/health', (req, res) => res.json({
     status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime()

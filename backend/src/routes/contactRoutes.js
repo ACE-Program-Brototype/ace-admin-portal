@@ -1,15 +1,13 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { validateContactForm } from '../middleware/validateContact.js';
-import {
-  submitContactForm, getContactSubmissions, getContactSubmissionById, updateEnquiryStatus
-} from '../controllers/contactController.js';
+import { asyncHandler } from '../utils/http.js';
 
-export function contactRoutes(protectAdmin) {
+export function contactRoutes(controller, protectAdmin) {
   const router = Router();
-  router.get('/', protectAdmin, getContactSubmissions);
-  router.get('/:id', protectAdmin, getContactSubmissionById);
-  router.patch('/:id/status', protectAdmin, updateEnquiryStatus);
-  router.post('/', multer().none(), validateContactForm, submitContactForm);
+  router.get('/', protectAdmin, asyncHandler(controller.getContactSubmissions));
+  router.get('/:id', protectAdmin, asyncHandler(controller.getContactSubmissionById));
+  router.patch('/:id/status', protectAdmin, asyncHandler(controller.updateEnquiryStatus));
+  router.post('/', multer().none(), validateContactForm, asyncHandler(controller.submitContactForm));
   return router;
 }

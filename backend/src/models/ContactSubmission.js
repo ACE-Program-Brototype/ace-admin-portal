@@ -1,46 +1,5 @@
 import mongoose from 'mongoose';
-
-export const ENQUIRY_STATUSES = [
-  'ENQUIRED',
-  'CONNECTED',
-  'FOLLOW_UP_REQUIRED',
-  'PREPARATION',
-  'FORGE',
-  'SCHEDULED',
-  'REJECTED',
-  'REJECTED_ON_CALL',
-  'SELECTED',
-  'ONBOARDED'
-];
-
-export const VALID_STATUS_TRANSITIONS = {
-  ENQUIRED: ['CONNECTED', 'FOLLOW_UP_REQUIRED', 'REJECTED_ON_CALL'],
-  CONNECTED: [
-    'FOLLOW_UP_REQUIRED',
-    'PREPARATION',
-    'FORGE',
-    'SCHEDULED',
-    'REJECTED',
-    'REJECTED_ON_CALL'
-  ],
-  FOLLOW_UP_REQUIRED: [
-    'CONNECTED',
-    'PREPARATION',
-    'FORGE',
-    'SCHEDULED',
-    'SELECTED',
-    'REJECTED',
-    'REJECTED_ON_CALL',
-    'ONBOARDED'
-  ],
-  PREPARATION: ['FOLLOW_UP_REQUIRED', 'FORGE', 'SCHEDULED', 'REJECTED'],
-  FORGE: ['FOLLOW_UP_REQUIRED', 'SCHEDULED', 'SELECTED', 'REJECTED'],
-  SCHEDULED: ['SELECTED', 'REJECTED'],
-  SELECTED: ['ONBOARDED'],
-  REJECTED: ['CONNECTED'], // Allow reconsideration back to CONNECTED
-  REJECTED_ON_CALL: ['CONNECTED'],
-  ONBOARDED: []
-};
+import { ENQUIRY_STATUSES } from '../policies/enquiry.js';
 
 const statusHistorySchema = new mongoose.Schema(
   {

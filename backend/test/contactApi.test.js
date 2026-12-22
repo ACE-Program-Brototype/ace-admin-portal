@@ -36,6 +36,14 @@ test('public intake, both route aliases, filtered totals and audited lifecycle',
     assert.equal(page.data[0].isBrototypeStudent, category);
   }
 
+  const combined = 'contact?status=pending&domain=MERN&lifecycleStatus=enquired&isBrototypeStudent=yes';
+  const filtered = await asRoot('GET', combined, 200);
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.stats.byStatus.ENQUIRED, 1);
+  assert.deepEqual(filtered.data[0], (await asRoot('GET', 'contact/' + created.data.id, 200)).data);
+  await asRoot('GET', 'contact/invalid', 400);
+  await asRoot('GET', 'contact/000000000000000000000000', 404);
+
   const path = 'contact/' + data.id;
   const update = (status, fields = {}, code = 200) => asRoot('PATCH', path + '/status', code, { status, ...fields });
   assert.equal((await asRoot('GET', path, 200)).data.status, 'ENQUIRED');

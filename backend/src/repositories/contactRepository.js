@@ -1,0 +1,53 @@
+import { ContactSubmission } from '../models/ContactSubmission.js';
+
+function buildFilter({ status, sheetSyncStatus, isBrototypeStudent, domain, range, search }) {
+  const filter = {};
+  if (status) filter.status = status;
+  if (sheetSyncStatus) filter.sheetSyncStatus = sheetSyncStatus;
+  if (isBrototypeStudent) filter.isBrototypeStudent = isBrototypeStudent;
+  if (domain !== undefined) filter.domain = domain;
+  if (range) {
+    filter.createdAt = {};
+    if (range.from) filter.createdAt.$gte = range.from;
+    if (range.until) filter.createdAt.$lt = range.until;
+  }
+  if (search) {
+    const pattern = new RegExp(search, 'i');
+    filter.$or = ['name', 'email', 'phone', 'batchNumber', 'domain'].map(key => ({ [key]: pattern }));
+  }
+  return filter;
+}
+
+export const contactRepository = {
+  async findDuplicate(email, phone) {
+    return Boolean(await ContactSubmission.exists({ $or: [{ email }, { phone }] }));
+  },
+  async createSubmission(fields) {
+    return (await ContactSubmission.create(fields)).toObject();
+  },
+  async findById(id) {
+    return (await ContactSubmission.findById(id))?.toObject();
+  },
+  async listPage(criteria) {
+    const { page, limit, sort } = criteria;
+    // Use the same filter for totals and statistics before paginating the records.
+    const query = buildFilter(criteria);
+    const [total, submissions, groupedStats] = await Promise.all([
+      ContactSubmission.countDocuments(query),
+      ContactSubmission.find(query).sort(sort).skip((page - 1) * limit).limit(limit),
+      ContactSubmission.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: {
+              status: { $ifNull: ['$status', 'ENQUIRED'] },
+              isBrototypeStudent: '$isBrototypeStudent'
+            },
+            count: { $sum: 1 }
+          }
+        }
+      ])
+    ]);
+    return { total, submissions: submissions.map(row => row.toObject()), groupedStats };
+  }
+};
