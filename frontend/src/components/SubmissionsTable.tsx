@@ -65,16 +65,16 @@ interface SubmissionsTableProps {
   submissions: ContactSubmission[];
   isLoading: boolean;
   onSelectSubmission: (submission: ContactSubmission) => void;
-  onUpdateStatus?: (submission: ContactSubmission) => void;
   sort?: string;
   onSortChange?: (newSort: string) => void;
+  gridClassName?: string;
 }
 
 export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   submissions,
   isLoading,
   onSelectSubmission,
-  onUpdateStatus
+  gridClassName = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
 }) => {
   const formatDate = (dateString: string) => {
     try {
@@ -93,7 +93,7 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className={`grid ${gridClassName} gap-4`}>
         {[...Array(6)].map((_, i) => (
           <div
             key={i}
@@ -133,14 +133,15 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className={`grid ${gridClassName} gap-4`}>
       {submissions.map((sub) => {
         const cfg = getStatusConfig(sub.status);
 
         return (
           <div
             key={sub._id}
-            className="bg-zinc-900/50 border border-zinc-800 hover:border-zinc-700/80 rounded-xl p-4 flex flex-col justify-between gap-4 transition-colors shadow-sm"
+            onClick={() => onSelectSubmission(sub)}
+            className="bg-zinc-900/50 border border-zinc-800 hover:border-zinc-700/80 rounded-xl p-4 flex flex-col justify-between gap-4 transition-colors shadow-sm cursor-pointer"
           >
             {/* Card Header: Name & Lifecycle Status */}
             <div className="flex items-start justify-between gap-3">
@@ -154,24 +155,12 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
                 </div>
               </div>
 
-              {onUpdateStatus ? (
-                <button
-                  type="button"
-                  onClick={() => onUpdateStatus(sub)}
-                  className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition hover:opacity-80 cursor-pointer flex-shrink-0 ${cfg.badgeClass}`}
-                  title="Click to change status"
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                  <span>{cfg.label}</span>
-                </button>
-              ) : (
-                <span
-                  className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 ${cfg.badgeClass}`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                  <span>{cfg.label}</span>
-                </span>
-              )}
+              <span
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 ${cfg.badgeClass}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
+                <span>{cfg.label}</span>
+              </span>
             </div>
 
             {/* Card Body: Batch, Submitted Date & Optional Scheduled Date */}
@@ -210,11 +199,16 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
 
             {/* Card Footer: Call Status Dropdown & View Details Button */}
             <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-              <CallStatusSelect submission={sub} />
+              <div onClick={(e) => e.stopPropagation()} className="min-w-0">
+                <CallStatusSelect submission={sub} />
+              </div>
 
               <button
                 type="button"
-                onClick={() => onSelectSubmission(sub)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectSubmission(sub);
+                }}
                 className="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer inline-flex items-center justify-center border border-zinc-700/40 flex-shrink-0"
                 title="View Details"
                 aria-label="View Details"

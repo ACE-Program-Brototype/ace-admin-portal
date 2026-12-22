@@ -97,8 +97,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive =
-              item.match.includes(location.pathname) ||
-              (item.path === '/dashboard' && location.pathname === '/');
+              item.match.some((m) =>
+                m === '/'
+                  ? location.pathname === '/'
+                  : location.pathname === m || location.pathname.startsWith(`${m}/`)
+              ) || (item.path === '/dashboard' && location.pathname === '/');
 
             return (
               <NavLink
