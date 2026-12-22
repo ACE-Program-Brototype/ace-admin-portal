@@ -1,6 +1,5 @@
 import { apiClient } from './client';
 import {
-  CallStatus,
   ContactSubmission,
   SubmissionsQueryParams,
   SubmissionsResponse,
@@ -33,17 +32,6 @@ export const fetchSubmissions = async (params: SubmissionsQueryParams): Promise<
 
 export const fetchSubmissionById = async (id: string): Promise<ContactSubmission> => {
   const response = await apiClient.get<{ success: boolean; data: ContactSubmission }>(`/contact/${id}`);
-  return response.data.data;
-};
-
-export const updateEnquiryCallStatus = async (
-  id: string,
-  callStatus: CallStatus
-): Promise<ContactSubmission> => {
-  const response = await apiClient.patch<{ data: ContactSubmission }>(
-    `/contact/${id}/call-status`,
-    { callStatus }
-  );
   return response.data.data;
 };
 

@@ -50,12 +50,10 @@ ace-backend/
     │   ├── authRoutes.js        # POST /api/auth/login, GET /api/auth/me
     │   └── contactRoutes.js     # Public submissions and protected enquiry endpoints
     ├── scripts/
-    │   ├── backfillEnquiryCallStatus.js # Set the default for legacy enquiries
     │   └── seedAdmin.js         # Initial admin user seeder
     ├── services/
     │   └── googleSheetService.js # Background Google Sheets Web App dispatcher
     ├── utils/
-    │   ├── callStatus.js        # Call status values and API labels
     │   └── logger.js            # Structured, colorized logger
     ├── app.js                   # Express application setup (CORS, Helmet, JSON/FormData)
     └── server.js                # Server entry point
@@ -66,9 +64,11 @@ ace-backend/
 ## Endpoint Specification
 
 ### `POST /api/auth/login`
+
 Admin JWT authentication endpoint. Accepts `application/json`.
 
 #### Payload:
+
 ```json
 {
   "email": "admin@ace.com",
@@ -77,6 +77,7 @@ Admin JWT authentication endpoint. Accepts `application/json`.
 ```
 
 #### Success Response (`200 OK`):
+
 ```json
 {
   "success": true,
@@ -92,14 +93,17 @@ Admin JWT authentication endpoint. Accepts `application/json`.
 ```
 
 ### `GET /api/auth/me`
+
 Protected admin profile endpoint. Requires `Authorization: Bearer <token>` header.
 
 ---
 
 ### `POST /api/contact`
+
 Accepts `application/json` or `multipart/form-data` (`FormData`).
 
 #### Payload for Brototype Student (`isBrototypeStudent: "yes"`):
+
 ```json
 {
   "name": "John Doe",
@@ -113,6 +117,7 @@ Accepts `application/json` or `multipart/form-data` (`FormData`).
 ```
 
 #### Payload for Non-Brototype Student (`isBrototypeStudent: "no"`):
+
 ```json
 {
   "name": "Alex Rivera",
@@ -124,6 +129,7 @@ Accepts `application/json` or `multipart/form-data` (`FormData`).
 ```
 
 #### Success Response (`201 Created`):
+
 ```json
 {
   "success": true,
@@ -141,6 +147,7 @@ Accepts `application/json` or `multipart/form-data` (`FormData`).
 ---
 
 ### `GET /api/contact`
+
 Protected endpoint for authenticated admin. Lists submitted contact forms with pagination, status filtering, and search.
 
 - **Headers**: `Authorization: Bearer <token>`
@@ -156,6 +163,7 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
   - `sort`: Sort expression (default: `-createdAt`)
 
 #### Success Response (`200 OK`):
+
 ```json
 {
   "success": true,
@@ -173,7 +181,6 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
       "batchNumber": "BCE319",
       "counsellorName": "Jane Smith",
       "status": "ENQUIRED",
-      "callStatus": "Not Connect",
       "message": "I would like to inquire about the program.",
       "sheetSyncStatus": "synced",
       "sheetSyncedAt": "2026-10-13T11:22:40.120Z",
@@ -185,85 +192,8 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
 ```
 
 ### `GET /api/contact/:id`
+
 Protected endpoint for authenticated admin. Retrieves a single submission by its MongoDB ID. Requires `Authorization: Bearer <token>`.
-
-### `PATCH /api/contact/:id/call-status`
-
-Active admins and super admins can set the latest call outcome at any lifecycle
-stage. Repeating the same selection succeeds. Changing the outcome leaves the
-lifecycle, its history, scheduling and feedback untouched. No call history is kept.
-
-| API response and dropdown value | MongoDB value |
-| --- | --- |
-| `Connect` | `CONNECTED` |
-| `Not Connect` | `NOT_CONNECTED` |
-| `Follow up Required` | `FOLLOW_UP_REQUIRED` |
-
-PATCH and list filters accept either column, ignoring case and surrounding
-whitespace. The list, detail and both status PATCH responses always use the
-dropdown labels. New submissions, imports and seeds default to `Not Connect`.
-Public submissions cannot set this field.
-
-```http
-PATCH /api/contact/6ace147f0c2ef6d122d8a61b/call-status
-Authorization: Bearer <admin_token>
-Content-Type: application/json
-
-{"callStatus":"Follow up Required"}
-```
-
-The server returns HTTP 200 with the updated enquiry in `data`. An abbreviated
-response follows.
-
-```json
-{
-  "success": true,
-  "message": "Call status updated successfully",
-  "data": {
-    "_id": "6ace147f0c2ef6d122d8a61b",
-    "status": "ENQUIRED",
-    "callStatus": "Follow up Required"
-  }
-}
-```
-
-Invalid IDs, invalid outcomes and unsupported call status filters return 400. Missing or
-invalid authentication returns 401, blocked admins receive 403, and a valid
-ID with no matching enquiry returns 404.
-
-To verify the saved outcome, fetch the same enquiry by ID or combine the filter
-with search and pagination. The existing `/api/contact-form` alias also works.
-
-```http
-GET /api/contact?callStatus=Follow%20up%20Required&lifecycleStatus=ENQUIRED
-GET /api/contact?callStatus=NOT_CONNECTED&search=John&page=1&limit=20
-```
-
-**Frontend integration.** The dropdown in PR #14 holds selections in local
-state. Connect its `onCallStatusChange(submission, callStatus)` callback to this
-PATCH endpoint using `submission._id`. Refresh the cached enquiry from the
-response and clear the local override. On failure, restore the saved value and
-show the error.
-
-## Backfill existing enquiries
-
-Deploy the backend first. Until migration, list and detail responses treat
-missing and null values as `Not Connect`, including when filtering.
-
-1. From `backend/`, confirm the target MongoDB host in `MONGODB_URI` and take
-   a backup. The connection always selects the `ace` database.
-2. Run `npm run migrate:call-status -- --dry-run` and verify the host and
-   counts. The preview makes no writes.
-3. Run `npm run migrate:call-status` to fill only missing and null values in
-   `contactsubmissions` with `NOT_CONNECTED`. The script preserves timestamps
-   and existing outcomes. It does not run on server startup.
-4. Confirm `remaining` is zero and review any `invalid` values separately.
-   Running the command again is safe. With no new legacy records it reports
-   zero modifications.
-
-Run `npm test` against an isolated MongoDB instance. The suite seeds an admin
-and removes test fixtures. Changing the database name in the URI alone does
-not isolate this service.
 
 ---
 
@@ -297,4 +227,5 @@ an admin supplies an ACE ID. New students require an ID from `ACE100` through
 ```bash
 npm run dev
 ```
+
 Server listens on `http://localhost:5001`.

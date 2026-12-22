@@ -7,7 +7,11 @@ import {
   EnquiryLifecycleStatus,
   UpdateEnquiryStatusPayload
 } from '../types';
-import { ALL_ENQUIRY_STATUSES, getStatusConfig } from '../utils/statusUtils';
+import {
+  ALL_ENQUIRY_STATUSES,
+  VALID_STATUS_TRANSITIONS,
+  getStatusConfig
+} from '../utils/statusUtils';
 import { ConfirmStatusUpdateModal } from './ConfirmStatusUpdateModal';
 import {
   ArrowLeft,
@@ -63,13 +67,22 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
 
   const currentStatus = (submission.status || 'ENQUIRED') as EnquiryLifecycleStatus;
   const statusCfg = getStatusConfig(currentStatus);
+  const allowedNextStatuses = VALID_STATUS_TRANSITIONS[currentStatus] || [];
+  const availableStatusOptions = ALL_ENQUIRY_STATUSES.filter(
+    (target) => target === currentStatus || allowedNextStatuses.includes(target)
+  );
   const isStudent = submission.isBrototypeStudent === 'yes';
+
+  const getInitialFeedback = (status: EnquiryLifecycleStatus, existingFeedback?: string): string =>
+    status === 'SELECTED' || status === 'REJECTED' ? existingFeedback || '' : '';
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [selectedTargetStatus, setSelectedTargetStatus] = useState<EnquiryLifecycleStatus>(currentStatus);
   const [scheduledAt, setScheduledAt] = useState<string>(() => getDefaultScheduledAt(submission.scheduledAt));
   const [meetLink, setMeetLink] = useState<string>(submission.meetLink || '');
-  const [feedback, setFeedback] = useState<string>(submission.feedback || '');
+  const [feedback, setFeedback] = useState<string>(() =>
+    getInitialFeedback(currentStatus, submission.feedback)
+  );
   const [notes, setNotes] = useState<string>('');
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -79,7 +92,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
     setSelectedTargetStatus(currentStatus);
     setScheduledAt(getDefaultScheduledAt(submission.scheduledAt));
     setMeetLink(submission.meetLink || '');
-    setFeedback(submission.feedback || '');
+    setFeedback(getInitialFeedback(currentStatus, submission.feedback));
     setNotes('');
     setFeedbackError(null);
     setErrorMessage(null);
@@ -91,7 +104,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
     setSelectedTargetStatus(currentStatus);
     setScheduledAt(getDefaultScheduledAt(submission.scheduledAt));
     setMeetLink(submission.meetLink || '');
-    setFeedback(submission.feedback || '');
+    setFeedback(getInitialFeedback(currentStatus, submission.feedback));
     setNotes('');
     setFeedbackError(null);
     setErrorMessage(null);
@@ -172,9 +185,15 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
       return;
     }
 
+    if (selectedTargetStatus !== currentStatus && !allowedNextStatuses.includes(selectedTargetStatus)) {
+      setErrorMessage(
+        `Invalid status transition from "${statusCfg.label}" to "${getStatusConfig(selectedTargetStatus).label}".`
+      );
+      return;
+    }
+
     const payload: UpdateEnquiryStatusPayload = {
-      status: selectedTargetStatus,
-      adminOverride: true
+      status: selectedTargetStatus
     };
 
     if (selectedTargetStatus === 'SCHEDULED') {
@@ -182,7 +201,10 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
       payload.meetLink = meetLink.trim();
     }
 
-    if (feedback.trim()) {
+    if (
+      (selectedTargetStatus === 'SELECTED' || selectedTargetStatus === 'REJECTED') &&
+      feedback.trim()
+    ) {
       payload.feedback = feedback.trim();
     }
 
@@ -304,8 +326,11 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
             </div>
           )}
 
-          {/* Decision Feedback (if provided) */}
-          {submission.feedback && (
+          {/* Decision Feedback (if provided for a decision/onboarded state) */}
+          {submission.feedback &&
+            (currentStatus === 'SELECTED' ||
+              currentStatus === 'REJECTED' ||
+              currentStatus === 'ONBOARDED') && (
             <div
               className={`p-4 rounded-xl border space-y-1 ${
                 currentStatus === 'SELECTED' || currentStatus === 'ONBOARDED'
@@ -341,7 +366,8 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
             <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-zinc-800">
               {historyList.map((item, index) => {
                 const cfg = getStatusConfig(item.status);
-                const message = item.feedback || item.notes;
+                const itemFeedback = item.feedback?.trim();
+                const itemNotes = item.notes?.trim();
 
                 return (
                   <div key={item._id || index} className="relative">
@@ -386,9 +412,21 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
                         </div>
                       )}
 
-                      {message && (
+                      {itemFeedback && (
                         <p className="mt-1 p-2.5 rounded-lg bg-zinc-950/60 border border-zinc-800/80 text-[11px] text-zinc-300 whitespace-pre-wrap leading-relaxed">
-                          {message}
+                          {itemNotes && (
+                            <span className="text-zinc-400 font-medium mr-1">Feedback:</span>
+                          )}
+                          {itemFeedback}
+                        </p>
+                      )}
+
+                      {itemNotes && (
+                        <p className="mt-1 p-2.5 rounded-lg bg-zinc-950/60 border border-zinc-800/80 text-[11px] text-zinc-300 whitespace-pre-wrap leading-relaxed">
+                          {itemFeedback && (
+                            <span className="text-zinc-400 font-medium mr-1">Note:</span>
+                          )}
+                          {itemNotes}
                         </p>
                       )}
                     </div>
@@ -462,7 +500,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
                 )}
               </div>
 
-              {(submission.feedback ||
+              {((currentStatus === 'ONBOARDED' && submission.feedback) ||
                 currentStatus === 'SELECTED' ||
                 currentStatus === 'REJECTED') && (
                 <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1.5">
@@ -493,14 +531,21 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
                   <select
                     id="detail-status-select"
                     value={selectedTargetStatus}
+                    disabled={allowedNextStatuses.length === 0}
                     onChange={(e) => {
-                      setSelectedTargetStatus(e.target.value as EnquiryLifecycleStatus);
+                      const nextStatus = e.target.value as EnquiryLifecycleStatus;
+                      setSelectedTargetStatus(nextStatus);
+                      setFeedback(
+                        nextStatus === currentStatus
+                          ? getInitialFeedback(currentStatus, submission.feedback)
+                          : ''
+                      );
                       setFeedbackError(null);
                       setErrorMessage(null);
                     }}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9"
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    {ALL_ENQUIRY_STATUSES.map((target) => {
+                    {availableStatusOptions.map((target) => {
                       const cfg = getStatusConfig(target);
                       const isCurrent = target === currentStatus;
                       return (

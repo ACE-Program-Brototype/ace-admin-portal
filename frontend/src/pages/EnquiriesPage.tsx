@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSubmissions } from '../api/submissions';
 import { dateBounds, emptyDates } from '../utils/submissionDates';
-import { ContactSubmission, SubmissionDates } from '../types';
+import { SubmissionDates } from '../types';
 import { StatsCards } from '../components/StatsCards';
 import { FilterBar } from '../components/FilterBar';
 import { SubmissionsTable } from '../components/SubmissionsTable';
 import { Pagination } from '../components/Pagination';
-import { SubmissionDetailView } from '../components/SubmissionDetailView';
 import { AlertCircle } from 'lucide-react';
 
 export const EnquiriesPage: React.FC = () => {
+  const navigate = useNavigate();
   const [page, setPage] = useState<number>(1);
   const [limit, setLimit] = useState<number>(20);
   const [search, setSearch] = useState<string>('');
@@ -21,8 +22,6 @@ export const EnquiriesPage: React.FC = () => {
   const [dates, setDates] = useState(emptyDates);
   const { startDate, endDate } = dateBounds(dates);
   const [sort, setSort] = useState<string>('-createdAt');
-
-  const [selectedSubmission, setSelectedSubmission] = useState<ContactSubmission | null>(null);
 
   // Debounce search input
   useEffect(() => {
@@ -101,23 +100,15 @@ export const EnquiriesPage: React.FC = () => {
   const pages = data?.pages || 1;
   const count = data?.count || 0;
 
-  if (selectedSubmission) {
-    return (
-      <SubmissionDetailView
-        submission={selectedSubmission}
-        onBack={() => setSelectedSubmission(null)}
-        onStatusUpdated={(updated) => {
-          setSelectedSubmission(updated);
-          refetch();
-        }}
-      />
-    );
-  }
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Metrics Cards */}
-      <StatsCards total={total} submissions={submissions} isLoading={isLoading} />
+      <StatsCards
+        total={total}
+        stats={data?.stats}
+        submissions={submissions}
+        isLoading={isLoading}
+      />
 
       {/* Filters Bar: Status, General/Brototype, Date Range (startDate & endDate), Sort */}
       <FilterBar
@@ -161,7 +152,9 @@ export const EnquiriesPage: React.FC = () => {
       <SubmissionsTable
         submissions={submissions}
         isLoading={isLoading}
-        onSelectSubmission={setSelectedSubmission}
+        onSelectSubmission={(sub) =>
+          navigate(`/enquiries/${sub._id}`, { state: { submission: sub } })
+        }
         sort={sort}
         onSortChange={handleSortChange}
       />

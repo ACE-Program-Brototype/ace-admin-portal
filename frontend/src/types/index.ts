@@ -48,11 +48,10 @@ export interface UpdateAdminPayload {
 
 export type SheetSyncStatus = 'pending' | 'synced' | 'failed';
 
-export type CallStatus = 'Connect' | 'Not Connect' | 'Follow up Required';
-
 export type EnquiryLifecycleStatus =
   | 'ENQUIRED'
   | 'CONNECTED'
+  | 'FOLLOW_UP_REQUIRED'
   | 'PREPARATION'
   | 'FORGE'
   | 'SCHEDULED'
@@ -86,7 +85,6 @@ export interface ContactSubmission {
   counsellorName?: string;
   message?: string;
   status: EnquiryLifecycleStatus;
-  callStatus?: CallStatus;
   scheduledAt?: string | null;
   meetLink?: string;
   feedback?: string;
@@ -108,12 +106,20 @@ export interface UpdateEnquiryStatusPayload {
   adminOverride?: boolean;
 }
 
+export interface SubmissionsStats {
+  total: number;
+  brototype: number;
+  general: number;
+  byStatus: Record<EnquiryLifecycleStatus, number>;
+}
+
 export interface SubmissionsResponse {
   success: boolean;
   count: number;
   total: number;
   page: number;
   pages: number;
+  stats?: SubmissionsStats;
   data: ContactSubmission[];
 }
 

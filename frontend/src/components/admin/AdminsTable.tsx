@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AdminUser } from '../../types';
 import {
   Briefcase,
@@ -11,7 +11,8 @@ import {
   Ban,
   CheckCircle2,
   ShieldAlert,
-  Trash2
+  Trash2,
+  MoreVertical
 } from 'lucide-react';
 
 interface AdminsTableProps {
@@ -31,6 +32,35 @@ export const AdminsTable: React.FC<AdminsTableProps> = ({
   onToggleBlockAdmin,
   onDeleteAdmin
 }) => {
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenuId(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuId(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuId]);
+
   const getInitials = (name?: string, email?: string) => {
     if (name) {
       return name
@@ -60,23 +90,32 @@ export const AdminsTable: React.FC<AdminsTableProps> = ({
 
   if (isLoading) {
     return (
-      <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl overflow-hidden p-6">
-        <div className="space-y-4">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="flex items-center justify-between animate-pulse">
-              <div className="flex items-center space-x-3 w-1/4">
-                <div className="w-8 h-8 rounded-lg bg-zinc-800"></div>
-                <div className="h-4 bg-zinc-800 rounded w-24"></div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[...Array(6)].map((_, i) => (
+          <div
+            key={i}
+            className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 space-y-4 animate-pulse"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-lg bg-zinc-800" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-28 bg-zinc-800 rounded" />
+                  <div className="h-3 w-36 bg-zinc-800 rounded" />
+                </div>
               </div>
-              <div className="h-4 bg-zinc-800 rounded w-1/5"></div>
-              <div className="h-4 bg-zinc-800 rounded w-1/6"></div>
-              <div className="h-6 bg-zinc-800 rounded w-24"></div>
-              <div className="h-6 bg-zinc-800 rounded w-16"></div>
-              <div className="h-4 bg-zinc-800 rounded w-16"></div>
-              <div className="h-6 bg-zinc-800 rounded w-20"></div>
+              <div className="flex items-center gap-1.5">
+                <div className="h-5 w-16 bg-zinc-800 rounded-full" />
+                <div className="h-7 w-7 bg-zinc-800 rounded-lg" />
+              </div>
             </div>
-          ))}
-        </div>
+            <div className="space-y-2">
+              <div className="h-3.5 w-24 bg-zinc-800 rounded" />
+              <div className="h-3.5 w-32 bg-zinc-800 rounded" />
+              <div className="h-3.5 w-28 bg-zinc-800 rounded" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -96,149 +135,182 @@ export const AdminsTable: React.FC<AdminsTableProps> = ({
   }
 
   return (
-    <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-zinc-950/80 border-b border-zinc-800 text-zinc-400 font-medium uppercase tracking-wider text-[11px]">
-            <tr>
-              <th className="py-3 px-4">Administrator</th>
-              <th className="py-3 px-4">Email</th>
-              <th className="py-3 px-4">Phone</th>
-              <th className="py-3 px-4">Role</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4">Joined Date</th>
-              <th className="py-3 px-4 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-800/60">
-            {admins.map((admin) => {
-              const adminId = admin.id || admin._id;
-              const isBlocked = !!admin.isBlocked;
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {admins.map((admin) => {
+        const key = admin.id || admin._id || admin.email;
+        const isBlocked = !!admin.isBlocked;
+        const isMenuOpen = openMenuId === key;
 
-              return (
-                <tr
-                  key={adminId || admin.email}
-                  className={`transition-colors duration-100 ${
-                    isBlocked ? 'bg-red-500/[0.03] hover:bg-red-500/[0.06]' : 'hover:bg-zinc-800/30'
+        return (
+          <div
+            key={key}
+            onClick={() => onViewAdmin(admin)}
+            className={`rounded-xl p-4 border flex flex-col justify-between gap-4 transition-colors shadow-sm cursor-pointer ${
+              isBlocked
+                ? 'bg-red-500/[0.03] border-red-500/20 hover:border-red-500/40'
+                : 'bg-zinc-900/50 border-zinc-800 hover:border-zinc-700/80'
+            }`}
+          >
+            {/* Card Header: Avatar, Name, Email, Status & 3-Dot Menu */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center space-x-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-zinc-800 border border-zinc-700/70 text-zinc-200 flex items-center justify-center font-semibold text-xs flex-shrink-0">
+                  {getInitials(admin.name, admin.email)}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold text-zinc-100 truncate" title={admin.name}>
+                    {admin.name}
+                  </h3>
+                  <div
+                    className="mt-0.5 flex items-center space-x-1.5 text-zinc-400 font-mono text-[11px] min-w-0"
+                    title={admin.email}
+                  >
+                    <Mail className="w-3 h-3 text-zinc-500 flex-shrink-0" />
+                    <span className="truncate">{admin.email}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="flex items-center gap-1.5 flex-shrink-0 relative"
+                ref={isMenuOpen ? menuContainerRef : undefined}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {isBlocked ? (
+                  <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-400 border border-red-500/25">
+                    <ShieldAlert className="w-3 h-3 text-red-400" />
+                    <span>Blocked</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    <span>Active</span>
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setOpenMenuId((prev) => (prev === key ? null : key))}
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
+                    isMenuOpen
+                      ? 'bg-zinc-800 text-zinc-100'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80'
                   }`}
+                  title="Actions"
+                  aria-label={`Actions for ${admin.name}`}
+                  aria-expanded={isMenuOpen}
+                  aria-haspopup="menu"
                 >
-                  {/* Name and Avatar */}
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-zinc-700/70 text-zinc-200 flex items-center justify-center font-semibold text-xs flex-shrink-0">
-                        {getInitials(admin.name, admin.email)}
-                      </div>
-                      <div className="min-w-0">
-                        <span className="font-semibold text-zinc-100">{admin.name}</span>
-                      </div>
-                    </div>
-                  </td>
+                  <MoreVertical className="w-4 h-4" />
+                </button>
 
-                  {/* Email */}
-                  <td className="py-3.5 px-4 text-zinc-300 font-mono text-[11px]">
-                    <div className="flex items-center space-x-1.5">
-                      <Mail className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
-                      <span className="truncate">{admin.email}</span>
-                    </div>
-                  </td>
+                {isMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1.5 w-44 rounded-xl bg-zinc-900 border border-zinc-800 shadow-2xl py-1 z-30 text-xs"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        onViewAdmin(admin);
+                      }}
+                      className="w-full px-3 py-2 text-left text-zinc-200 hover:bg-zinc-800/80 flex items-center space-x-2 transition cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>View Details</span>
+                    </button>
 
-                  {/* Phone */}
-                  <td className="py-3.5 px-4 text-zinc-400 font-mono text-[11px]">
-                    {admin.phone ? (
-                      <div className="flex items-center space-x-1.5 text-zinc-300">
-                        <Phone className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
-                        <span>{admin.phone}</span>
-                      </div>
-                    ) : (
-                      <span className="text-zinc-600">—</span>
-                    )}
-                  </td>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        onEditAdmin(admin);
+                      }}
+                      className="w-full px-3 py-2 text-left text-zinc-200 hover:bg-zinc-800/80 flex items-center space-x-2 transition cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Edit Admin</span>
+                    </button>
 
-                  {/* Internal Organizational Role */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-800/90 text-zinc-200 border border-zinc-700/60">
-                      <Briefcase className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>{admin.role || 'Admin'}</span>
-                    </span>
-                  </td>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        onToggleBlockAdmin(admin);
+                      }}
+                      className={`w-full px-3 py-2 text-left hover:bg-zinc-800/80 flex items-center space-x-2 transition cursor-pointer ${
+                        isBlocked ? 'text-emerald-400' : 'text-amber-300'
+                      }`}
+                    >
+                      {isBlocked ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Unblock Admin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Ban className="w-3.5 h-3.5" />
+                          <span>Block Admin</span>
+                        </>
+                      )}
+                    </button>
 
-                  {/* Block / Active Status */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    {isBlocked ? (
-                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-red-500/10 text-red-400 border border-red-500/25">
-                        <ShieldAlert className="w-3 h-3 text-red-400" />
-                        <span>Blocked</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                        <span>Active</span>
-                      </span>
-                    )}
-                  </td>
+                    <div className="my-1 border-t border-zinc-800" />
 
-                  {/* Created At */}
-                  <td className="py-3.5 px-4 text-zinc-400 whitespace-nowrap font-mono text-[11px]">
-                    <div className="flex items-center space-x-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>{formatDate(admin.createdAt)}</span>
-                    </div>
-                  </td>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        onDeleteAdmin(admin);
+                      }}
+                      className="w-full px-3 py-2 text-left text-rose-400 hover:bg-rose-500/10 flex items-center space-x-2 transition cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Admin</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
 
-                  {/* Actions: View (Eye), Edit (Pencil), Block/Unblock (Shield) */}
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end space-x-1">
-                      {/* View Details (Eye Icon) */}
-                      <button
-                        type="button"
-                        onClick={() => onViewAdmin(admin)}
-                        className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition cursor-pointer"
-                        title={`View ${admin.name}'s details`}
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
+            {/* Card Body: Role, Phone & Joined Date */}
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between text-zinc-400">
+                <span className="text-[11px] text-zinc-500">Role</span>
+                <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-800/90 text-zinc-200 border border-zinc-700/60">
+                  <Briefcase className="w-3 h-3 text-zinc-400" />
+                  <span>{admin.role || 'Admin'}</span>
+                </span>
+              </div>
 
-                      {/* Edit Admin */}
-                      <button
-                        type="button"
-                        onClick={() => onEditAdmin(admin)}
-                        className="p-1.5 rounded-lg text-zinc-400 hover:text-amber-300 hover:bg-amber-500/10 transition cursor-pointer"
-                        title={`Edit ${admin.name}`}
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
+              <div className="flex items-center justify-between text-zinc-400">
+                <span className="text-[11px] text-zinc-500 flex items-center space-x-1">
+                  <Phone className="w-3 h-3 text-zinc-500" />
+                  <span>Phone</span>
+                </span>
+                <span className="font-mono text-[11px] text-zinc-300">
+                  {admin.phone || '—'}
+                </span>
+              </div>
 
-                      {/* Block / Unblock Admin Option */}
-                      <button
-                        type="button"
-                        onClick={() => onToggleBlockAdmin(admin)}
-                        className={`p-1.5 rounded-lg transition cursor-pointer ${
-                          isBlocked
-                            ? 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10'
-                            : 'text-zinc-400 hover:text-amber-400 hover:bg-amber-500/10'
-                        }`}
-                        title={isBlocked ? `Unblock ${admin.name}` : `Block ${admin.name}`}
-                      >
-                        {isBlocked ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-                      </button>
-
-                      {/* Delete Admin Option */}
-                      <button
-                        type="button"
-                        onClick={() => onDeleteAdmin(admin)}
-                        className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                        title={`Delete ${admin.name}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              <div className="flex items-center justify-between text-zinc-400">
+                <span className="text-[11px] text-zinc-500 flex items-center space-x-1">
+                  <Calendar className="w-3 h-3 text-zinc-500" />
+                  <span>Joined</span>
+                </span>
+                <span className="font-mono text-[11px] text-zinc-300">
+                  {formatDate(admin.createdAt)}
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };

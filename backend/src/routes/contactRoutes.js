@@ -5,7 +5,6 @@ import {
   submitContactForm,
   getContactSubmissions,
   getContactSubmissionById,
-  updateEnquiryCallStatus,
   updateEnquiryStatus
 } from '../controllers/contactController.js';
 import { protectAdmin } from '../middleware/authMiddleware.js';
@@ -21,8 +20,6 @@ router.get('/:id', protectAdmin, getContactSubmissionById);
 
 // PATCH /api/contact/:id/status - Update enquiry lifecycle status & record audit history (Protected for Admin)
 router.patch('/:id/status', protectAdmin, updateEnquiryStatus);
-
-router.patch('/:id/call-status', protectAdmin, updateEnquiryCallStatus);
 
 // POST /api/contact - Process multipart/FormData or JSON -> Validate input -> Submit & background forward
 router.post('/', upload.none(), validateContactForm, submitContactForm);

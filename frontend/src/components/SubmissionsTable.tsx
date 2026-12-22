@@ -1,66 +1,8 @@
 import { formatSubmissionTime } from '../utils/submissionDates';
 import React from 'react';
-import { useUpdateCallStatus } from '../hooks/useUpdateCallStatus';
-import { ContactSubmission, CallStatus } from '../types';
+import { ContactSubmission } from '../types';
 import { getStatusConfig } from '../utils/statusUtils';
-import { Inbox, Calendar, Eye, Phone, Clock } from 'lucide-react';
-
-const CALL_STATUS_OPTIONS: CallStatus[] = [
-  'Connect',
-  'Not Connect',
-  'Follow up Required'
-];
-
-const getCallStatusClasses = (callStatus?: CallStatus | ''): string => {
-  switch (callStatus) {
-    case 'Connect':
-      return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25';
-    case 'Not Connect':
-      return 'bg-rose-500/10 text-rose-400 border-rose-500/25';
-    case 'Follow up Required':
-      return 'bg-amber-500/10 text-amber-400 border-amber-500/25';
-    default:
-      return 'bg-zinc-800/80 text-zinc-400 border-zinc-700/60';
-  }
-};
-
-const CallStatusSelect = ({ submission }: { submission: ContactSubmission }) => {
-  const { mutate, isPending, isError, pendingValue } = useUpdateCallStatus(submission._id);
-  const currentCallStatus = pendingValue ?? submission.callStatus ?? '';
-
-  return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="text-[11px] text-zinc-500 whitespace-nowrap">{isPending ? 'Saving…' : 'Call:'}</span>
-        <select
-          value={currentCallStatus}
-          disabled={isPending}
-          aria-busy={isPending}
-          onChange={(event) => {
-            const value = CALL_STATUS_OPTIONS.find((option) => option === event.target.value);
-            if (value && value !== currentCallStatus && !isPending) mutate(value);
-          }}
-          aria-label={`Call status for ${submission.name}`}
-          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer disabled:cursor-wait disabled:opacity-70 focus:outline-none focus:ring-1 focus:ring-zinc-500 ${getCallStatusClasses(currentCallStatus)}`}
-        >
-          <option value="" disabled className="bg-zinc-900 text-zinc-400">
-            Select...
-          </option>
-          {CALL_STATUS_OPTIONS.map((option) => (
-            <option key={option} value={option} className="bg-zinc-900 text-zinc-100">
-              {option}
-            </option>
-          ))}
-        </select>
-      </div>
-      {isError && (
-        <p role="alert" className="mt-1 text-xs text-rose-400">
-          Could not save call status. Try again.
-        </p>
-      )}
-    </div>
-  );
-};
+import { Inbox, Calendar, Phone, Clock } from 'lucide-react';
 
 interface SubmissionsTableProps {
   submissions: ContactSubmission[];
@@ -108,10 +50,6 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
               <div className="h-3.5 bg-zinc-800 rounded w-2/5"></div>
               <div className="h-3.5 bg-zinc-800 rounded w-1/3"></div>
               <div className="h-3.5 bg-zinc-800 rounded w-3/5"></div>
-            </div>
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              <div className="h-6 bg-zinc-800 rounded-full w-28"></div>
-              <div className="h-7 bg-zinc-800 rounded-lg w-7"></div>
             </div>
           </div>
         ))}
@@ -196,26 +134,6 @@ export const SubmissionsTable: React.FC<SubmissionsTableProps> = ({
                   <span>{formatDate(sub.scheduledAt)}</span>
                 </div>
               )}
-            </div>
-
-            {/* Card Footer: Call Status Dropdown & View Details Button */}
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-              <div onClick={(e) => e.stopPropagation()} className="min-w-0">
-                <CallStatusSelect submission={sub} />
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectSubmission(sub);
-                }}
-                className="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer inline-flex items-center justify-center border border-zinc-700/40 flex-shrink-0"
-                title="View Details"
-                aria-label="View Details"
-              >
-                <Eye className="w-4 h-4" />
-              </button>
             </div>
           </div>
         );
