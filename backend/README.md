@@ -267,6 +267,31 @@ not isolate this service.
 
 ---
 
+## Student photo uploads
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`
+in the ignored `backend/.env` and restart the API. A configured `CLOUDINARY_URL` takes precedence.
+For dynamic folders, set `CLOUDINARY_ASSET_FOLDER` to the Media Library folder
+(default `ACE-students-images`). Grant the application key Contributor access to
+that folder. The public ID prefix `ace/students/` is independent of the folder.
+Contributor access does not allow deletion. If a database write is rejected,
+an administrator may need to remove the unused upload.
+Authenticated admins can send one optional `photo` file with the student fields
+as multipart form data to `POST /api/students` or `PATCH /api/students/:id`.
+Multer buffers up to 5 MiB of JPEG, PNG or WebP in memory. The API saves
+Cloudinary's HTTPS URL and public ID in MongoDB. Omitting the file keeps the
+existing image. Replacing it leaves the previous Cloudinary asset intact.
+Text-only requests also accept JSON. Clients cannot set photo URLs directly.
+
+## ACE student profiles
+
+Existing students may have no ACE ID yet. The model reports `isIncomplete` until
+an admin supplies an ACE ID. New students require an ID from `ACE100` through
+`ACE999`. Use the MongoDB document ID for edits.
+
+`npm run test:students` uses a temporary collection on local MongoDB at
+`127.0.0.1:27017` and simulates Cloudinary uploads.
+
 ## Run Locally
 
 ```bash
