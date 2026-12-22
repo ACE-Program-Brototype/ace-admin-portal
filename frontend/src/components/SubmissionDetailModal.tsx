@@ -1,3 +1,4 @@
+import { formatSubmissionTime } from '../utils/submissionDates';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ContactSubmission } from '../types';
@@ -127,7 +128,7 @@ export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
             )}
             <div>
               <span className="text-zinc-500 block text-[11px] mb-0.5">Submitted Date</span>
-              <span className="font-mono text-zinc-300">{formatDateTime(submission.createdAt)}</span>
+              <span className="font-mono text-zinc-300">{formatSubmissionTime(submission.createdAt)}</span>
             </div>
           </div>
 
