@@ -1,23 +1,22 @@
 import { logger } from '../utils/logger.js';
 
-// Default allowed origins requested: localhost:5173, ace.brototype.com, and test-ace-admin-portal.vercel.app
-const defaultOrigins = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:5175',
-  'http://127.0.0.1:5175',
-  'https://ace.brototype.com',
-  'http://ace.brototype.com',
-  'https://test-ace-admin-portal.vercel.app'
-];
+const parseOrigins = (value = '') =>
+  value
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
 
-// Combine with any extra comma-separated origins from environment variables
-const envOrigins = (process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || '')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-
-export const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+/**
+ * Returns the list of allowed CORS origins configured via ALLOWED_ORIGINS / CLIENT_URL.
+ * Evaluated dynamically so dotenv.config() values are always available despite ESM import hoisting.
+ */
+export const getAllowedOrigins = () =>
+  Array.from(
+    new Set([
+      ...parseOrigins(process.env.ALLOWED_ORIGINS),
+      ...parseOrigins(process.env.CLIENT_URL)
+    ])
+  );
 
 export const corsOptions = {
   origin: (origin, callback) => {
@@ -26,6 +25,7 @@ export const corsOptions = {
       return callback(null, true);
     }
 
+    const allowedOrigins = getAllowedOrigins();
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
