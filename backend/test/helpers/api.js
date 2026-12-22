@@ -4,13 +4,14 @@ import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { Admin } from '../../src/models/Admin.js';
 
-export async function localDatabase(t) {
+export async function localDatabase(t, beforeDrop = async () => {}) {
   const name = 'ace_suite_' + randomUUID().replaceAll('-', '');
   await mongoose.connect('mongodb://127.0.0.1:27017/' + name, { serverSelectionTimeoutMS: 3000 });
   const database = mongoose.connection.db;
   t.after(async () => {
     try {
       assert.equal(database.databaseName, name);
+      await beforeDrop();
       await database.dropDatabase();
     } finally {
       await mongoose.disconnect();
@@ -24,11 +25,11 @@ export async function api(t, providers) {
   const env = { ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
   const { createApp } = await import('../../src/app.js');
   const app = createApp({ env, logRequests: false, providers });
-  await localDatabase(t);
+  let server;
+  await localDatabase(t, () => server?.listening && new Promise(resolve => server.close(resolve)));
   await Admin.create({ ...credentials, isSuperAdmin: true });
-  const server = app.listen(0, '127.0.0.1');
+  server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => new Promise(resolve => server.close(resolve)));
   const origin = 'http://127.0.0.1:' + server.address().port;
 
   async function request(method, path, status, body, token) {

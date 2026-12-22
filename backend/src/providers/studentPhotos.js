@@ -23,7 +23,8 @@ export function createPhotos(env, load = loadUploader) {
     },
     async discard(publicId) {
       const uploader = await load();
-      const { asset_folder, ...credentials } = photoSettings(env);
+      const credentials = photoSettings(env);
+      delete credentials.asset_folder;
       await uploader.destroy(publicId, { ...credentials, resource_type: 'image' });
     }
   };

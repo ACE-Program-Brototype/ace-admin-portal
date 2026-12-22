@@ -29,7 +29,7 @@ export function createContactService(contacts, clock = () => new Date()) {
     return formatSubmission(submission);
   }
 
-  async function updateLifecycle(id, body, query, actor) {
+  async function updateLifecycle(id, body = {}, query = {}, actor) {
     assertId(id, 'Invalid submission ID format');
     const command = parseLifecycleRequest(body, query);
     const edit = await contacts.prepareLifecycleEdit(id);

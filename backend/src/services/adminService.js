@@ -80,7 +80,7 @@ export function createAdminService(admins, access) {
   async function deleteAdmin(actor, id) {
     validateId(id);
     preventSelf(actor, id, 'delete');
-    const account = await getAdmin(id);
+    const account = requireAccount(await admins.findById(id));
     if (access.protectedAccount(account)) {
       throw new HttpError(400, 'The root system administrator cannot be deleted.');
     }

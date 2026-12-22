@@ -10,6 +10,7 @@ export function databaseSettings(env = process.env) {
 export function readSettings(env = process.env) {
   const port = Number(env.PORT || 5001);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
+  passwordRounds(env);
   return { port, database: databaseSettings(env), env };
 }
 

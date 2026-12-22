@@ -2,11 +2,16 @@ import { Admin } from '../models/Admin.js';
 
 function snapshot(document) {
   if (!document) return null;
-  const { password, ...account } = document.toObject();
+  const account = document.toObject();
+  delete account.password;
   return account;
 }
 
 export const adminRepository = {
+  async findByEmail(email) {
+    return snapshot(await Admin.findOne({ email }));
+  },
+  count: () => Admin.countDocuments().exec(),
   async findForLogin(email) {
     const document = await Admin.findOne({ email }).select('+password');
     if (!document) return null;

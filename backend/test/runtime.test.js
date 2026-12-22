@@ -62,3 +62,18 @@ test('production events and errors omit private metadata', () => {
   assert.equal(publicError({ name: 'ValidationError', errors: { first: {}, next: {} } }).message, 'Invalid first, Invalid next');
   errorHandler(error, {}, { headersSent: true }, forwarded => assert.equal(forwarded, error));
 });
+
+test('injected repository errors reach the HTTP boundary once without leaking data', async t => {
+  const env = { ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'fixture' };
+  const app = createApp({ env, logRequests: false, providers: {
+    admins: { async findForLogin() { throw new Error('PRIVATE'); } }
+  } });
+  const runtime = await startServer({ port: 0 }, { app, connect() {}, disconnect() {} });
+  t.after(runtime.stop);
+  const url = 'http://127.0.0.1:' + runtime.server.address().port + '/api/auth/login';
+  const post = body => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  const response = await post(JSON.stringify({ email: 'root@example.org', password: 'fixture' }));
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { success: false, message: 'Internal Server Error' });
+  assert.equal((await post('{')).status, 400);
+});

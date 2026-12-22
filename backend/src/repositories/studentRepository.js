@@ -45,4 +45,4 @@ export const studentRepository = {
   async prepareUpdate(id, changes) {
     return prepare(await Student.findById(id), changes);
   }
-}
+};

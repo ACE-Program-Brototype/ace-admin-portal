@@ -19,6 +19,12 @@ function buildFilter({ status, sheetSyncStatus, isBrototypeStudent, domain, rang
 }
 
 export const contactRepository = {
+  async findImportedMatch({ email, phone, message }) {
+    return Boolean(await ContactSubmission.exists({ email, phone, message }));
+  },
+  async createImported(fields) {
+    await ContactSubmission.create(fields);
+  },
   async findDuplicate(email, phone) {
     return Boolean(await ContactSubmission.exists({ $or: [{ email }, { phone }] }));
   },

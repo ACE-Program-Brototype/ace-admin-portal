@@ -41,6 +41,10 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
   assert.equal(result.total, 2);
   assert.equal(result.data.length, 1);
   assert.equal(result.page, 2);
+  assert.equal((await request('?page=999', 200)).page, 1);
+  for (const search of ['ACE100', 'Test', 'BCR306', 'C++', 'same@example.org']) {
+    assert.ok((await request('?search=' + encodeURIComponent(search), 200)).total > 0);
+  }
 
   // Simulate an existing profile that predates mandatory ACE IDs.
   const legacy = { ...profile, internalNote: 'private' };
@@ -74,7 +78,7 @@ test('student HTTP handlers with isolated local MongoDB', async t => {
     }
     await request(id, 503, form());
     env.CLOUDINARY_URL = 'cloudinary://test:test@example';
-    const upload = uploader.upload = t.mock.fn( async (data, options) => {
+    const upload = uploader.upload = t.mock.fn(async (data, options) => {
       assert.equal(options.asset_folder, env.CLOUDINARY_ASSET_FOLDER);
       assert.equal(options.overwrite, false);
       assert.equal(options.cloud_name, 'example');
@@ -141,4 +145,26 @@ test('invalid paging, cleanup refusal and uncertain writes', async () => {
   failure = new Error('timeout');
   await assert.rejects(service.persistStudent(null, {}, {}), /timeout/);
   assert.deepEqual(removed, ['new']);
+});
+
+test('provider prefers URL credentials and rejects mismatched IDs and insecure links', async () => {
+  const env = {
+    CLOUDINARY_URL: 'cloudinary://fixture:dummy@example',
+    CLOUDINARY_CLOUD_NAME: 'other'
+  };
+  const file = { buffer: Buffer.from('sample'), mimetype: 'image/jpeg' };
+  for (const mismatch of [true, false]) {
+    const photos = createPhotos(env, () => ({
+      upload(data, options) {
+        assert.equal(options.cloud_name, 'example');
+        assert.deepEqual(options.allowed_formats, ['jpg', 'jpeg', 'png', 'webp']);
+        assert.equal(options.overwrite, false);
+        return {
+          public_id: mismatch ? 'other' : options.public_id,
+          secure_url: mismatch ? 'https://res.cloudinary.com/example' : 'http://res.cloudinary.com/example'
+        };
+      }
+    }));
+    await assert.rejects(photos.upload(file), /Unexpected Cloudinary response/);
+  }
 });

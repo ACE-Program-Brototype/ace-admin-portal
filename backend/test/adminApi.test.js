@@ -64,3 +64,13 @@ test('public endpoints, authentication, management and access control', async t 
   await asRoot('GET', path, 404);
   await request('GET', '/api/auth/me', 401, undefined, login.token);
 });
+
+test('a second privileged actor cannot remove or toggle the root', async t => {
+  const { request, root } = await api(t);
+  const user = { name: 'Other', email: 'other@example.test', isSuperAdmin: true, password: 'Example!23' };
+  await Admin.create(user);
+  const { token } = await request('POST', '/api/auth/login', 200, user);
+  const path = '/api/admins/' + root.data.id;
+  await request('DELETE', path, 400, undefined, token);
+  await request('PATCH', path + '/toggle-block', 400, {}, token);
+});
