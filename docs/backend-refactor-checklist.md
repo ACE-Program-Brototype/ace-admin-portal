@@ -1,0 +1,226 @@
+# Backend implementation checklist
+
+**Branch** `fix/backend-service-repository-refactor` • **Source revision** `57f6c96` • **Status** Planned
+
+Use with the [architecture and detailed behavior plan](backend-service-repository-plan.md). The checkboxes record future work. Mark a row complete only after its tests pass or the decision to retain it is documented.
+
+## Counting rules
+
+- **30 tracked JavaScript files in backend/src.** A JavaScript syntax-tree pass found 93 function sites in 27 files. This includes methods, model callbacks, inline predicates, HTTP callbacks and the existing test runner. The remaining three route-only files are covered by W02–W04.
+- **93 function checks** (F001–F093), **10 wiring and delivery checks** (W01–W10) and **12 configuration and cleanup checks** (C01–C12) give **115 checkable items**. These numbers measure coverage. They do not estimate effort or count new functions. Wiring and cleanup sometimes touch the same functions. The 15 operations below cross-reference those checks.
+- IDs follow the original source locations. Keep an ID when moving or splitting a function. Inline callbacks stay with their owner unless an independent business rule justifies extraction. No separate service file for a callback.
+- Source links point to local files with baseline line numbers. Use the commit above if lines move. The existing separate test file is covered under W08, outside the 93 source sites.
+
+### How to report each update
+
+In the implementing PR, use one line per ID or closely related group. Record **ID → old symbol → final function(s) and file(s) → behavior retained or intentionally changed → test evidence → commit**. Track status as planned, in progress, verified, retained with reason or blocked. Never check a row just because a file was created.
+
+F028 is currently **planned** and would be reported as `saveStudent → studentController.createStudent/updateStudent → studentService.persistStudent → studentRepository.prepareCreate/prepareUpdate → tests pending → no commit yet`. Mark F029 separately when the failed-upload cleanup case passes.
+
+| Phase | Function checks | Wiring | Cleanup | Total |
+|---|---:|---|---|---:|
+| 1. Test isolation and baseline | 14 | W01, W08 | C11 | 17 |
+| 2. Runtime and shared HTTP | 20 | W06, W07 | C01, C05, C09 | 25 |
+| 3. Students and photo uploads | 16 | W05 | C08 | 18 |
+| 4. Authentication and access | 6 | W02 | C02 | 8 |
+| 5. Admin management | 8 | W03 | C03, C04 | 11 |
+| 6. Contact intake, reads and dates | 8 | W04 | C07 | 10 |
+| 7. Enquiry statistics and lifecycle | 3 | — | — | 3 |
+| 8. Sheets integration | 1 | — | C06 | 2 |
+| 9. Maintenance commands | 17 | W09, W10 | C10, C12 | 21 |
+| **Total** | **93** | **10** | **12** | **115** |
+
+## API ownership matrix
+
+Every application controller dispatches to a service. All database work uses one of three application repositories. Each repository owns the shape of its queries and writes. Auth and admin share the admin repository. The fourth repository is reserved for maintenance.
+
+| Binding under /api | Function ID | Service operation | Repository work |
+|---|---|---|---|
+| POST /auth/login | F016 | auth.login | admins.findForLogin |
+| GET /auth/me | F017 | auth.getProfile | admins.findById, with authentication lookup tracked separately |
+| GET /admins | F008 | admin.listAdmins | admins.listManaged |
+| POST /admins | F010 | admin.createAdmin | admins.emailExists, create |
+| GET /admins/:id | F011 | admin.getAdmin | admins.findById |
+| PUT /admins/:id | F012 | admin.updateAdmin | admins.prepareEdit, optional emailExists, commit |
+| PATCH /admins/:id/toggle-block | F013 | admin.setBlocked | admins.prepareEdit, commit only the block flag |
+| DELETE /admins/:id | F014 | admin.deleteAdmin | admins.findById, deleteById |
+| POST /contact | F019 | contact.submitContact | contacts.findDuplicate, createSubmission if new |
+| GET /contact | F020, F021 | contact.listContacts, summarizeContactStats | contacts.listPage with shared count, read and aggregation criteria |
+| GET /contact/:id | F022 | contact.getContact | contacts.findById |
+| PATCH /contact/:id/status | F023 | contact.updateLifecycle | contacts.prepareLifecycleEdit, commitLifecycle |
+| GET /students | F025 | student.listStudents | students.countMatching, findPage |
+| POST /students | F028, F029 | student.createStudent, persistStudent | students.prepareCreate, commit |
+| PATCH /students/:id | F028, F029 | student.updateStudent, persistStudent | students.prepareUpdate, commit |
+
+Mount the same four contact operations on /api/contact-form. GET / and GET /api/health stay simple HTTP handlers. The public form, login and utility routes keep their existing access rules. Student and protected enquiry routes require authentication. Admin management also requires the super-admin guard.
+
+## Function ledger
+
+### 1. Test isolation and baseline
+
+- [ ] **F001** [app.js L32](../backend/src/app.js#L32) · `GET /` — Keep root handler in HTTP routing. Verify 200 with existing message and docs path, no database calls.
+- [ ] **F006** [db.js L4](../backend/src/config/db.js#L4) · `getDatabaseName` — Centralize database selection in config/env.js. Test override, production and nonproduction defaults.
+- [ ] **F007** [db.js L8](../backend/src/config/db.js#L8) · `connectDB` — Make connection bootstrap accept explicit settings. Test failure, no implicit test connection and controlled teardown.
+- [ ] **F064** [testAll.js L15](../backend/src/scripts/testAll.js#L15) · `assert` — Replace local assertion accumulator with node:assert/strict. Verify failures stop and still run teardown.
+- [ ] **F065** [testAll.js L25](../backend/src/scripts/testAll.js#L25) · `runTotalApplicationTest` — Split runTotalApplicationTest into isolated feature suites. Use disposable MongoDB, ephemeral port and fake integrations.
+- [ ] **F066** [testAll.js L230](../backend/src/scripts/testAll.js#L230) · `search assertion` — Port search matching expectation into the contact list suite with a synthetic fixture.
+- [ ] **F067** [testAll.js L241](../backend/src/scripts/testAll.js#L241) · `Brototype assertion` — Port the Brototype-only result predicate. Assert nonempty fixture count before every().
+- [ ] **F068** [testAll.js L252](../backend/src/scripts/testAll.js#L252) · `general assertion` — Port general-only predicate. Include a mixed-category fixture to prevent vacuous success.
+- [ ] **F069** [testAll.js L278](../backend/src/scripts/testAll.js#L278) · `date assertion` — Port date-range inclusion check. Add exact IST boundary fixtures.
+- [ ] **F070** [testAll.js L437](../backend/src/scripts/testAll.js#L437) · `history schedule check` — Port scheduled entry and meeting-link checks to lifecycle test.
+- [ ] **F071** [testAll.js L438](../backend/src/scripts/testAll.js#L438) · `history feedback check` — Port selected entry and feedback checks. Add clear-on-transition and retain-on-onboarding cases.
+- [ ] **F072** [testAll.js L454](../backend/src/scripts/testAll.js#L454) · `admin list check` — Port managed-admin list assertion. Check root exclusion and no passwords.
+- [ ] **F073** [testAll.js L659](../backend/src/scripts/testAll.js#L659) · `CLI success` — Let Node test runner own success. Close HTTP and Mongo resources before completion.
+- [ ] **F074** [testAll.js L663](../backend/src/scripts/testAll.js#L663) · `CLI failure` — Let runner own failure code. Verify teardown even when assertion fails.
+
+### 2. Runtime and shared HTTP
+
+- [ ] **F002** [corsOptions.js L3](../backend/src/config/corsOptions.js#L3) · `parseOrigins` — Move parseOrigins to config/corsOptions.js as pure parser. Test empty, comma-separated and duplicate origins.
+- [ ] **F003** [corsOptions.js L6](../backend/src/config/corsOptions.js#L6) · `parseOrigins map` — Keep per-origin trim and trailing slash removal inside parseOrigins. Test repeated trailing slashes.
+- [ ] **F004** [corsOptions.js L13](../backend/src/config/corsOptions.js#L13) · `getAllowedOrigins` — Inject environment into getAllowedOrigins. Test union of both settings after env loading.
+- [ ] **F005** [corsOptions.js L22](../backend/src/config/corsOptions.js#L22) · `corsOptions.origin` — Keep origin callback in CORS adapter. Cover absent, accepted and rejected origins plus preflight.
+- [ ] **F032** [errorHandler.js L3](../backend/src/middleware/errorHandler.js#L3) · `errorHandler` — Centralize error mapping with explicit HTTP status and safe response fields. Check middleware ordering and headers sent.
+- [ ] **F033** [errorHandler.js L24](../backend/src/middleware/errorHandler.js#L24) · `validation messages map` — Move field-message mapping to the persistence error translator. Test ordering and no raw document leakage.
+- [ ] **F034** [notFound.js L1](../backend/src/middleware/notFound.js#L1) · `notFound` — Retain unknown-route middleware. Test 404 contract and safe logging without sensitive query values.
+- [ ] **F046** [apiRoutes.js L12](../backend/src/routes/apiRoutes.js#L12) · `GET /api/health` — Keep health in router. Test uptime, timestamp and no integration dependencies.
+- [ ] **F075** [server.js L11](../backend/src/server.js#L11) · `startServer` — Separate startServer from app construction. Inject config and connection, test startup order.
+- [ ] **F076** [server.js L14](../backend/src/server.js#L14) · `listen callback` — Keep ready event and startup logging at process boundary. Test a single listener and no secret logging.
+- [ ] **F077** [server.js L21](../backend/src/server.js#L21) · `unhandledRejection` — Route unhandled rejection into shutdown with nonzero process outcome.
+- [ ] **F078** [server.js L23](../backend/src/server.js#L23) · `failure close callback` — Await HTTP close and database disconnect before reporting failure.
+- [ ] **F079** [server.js L27](../backend/src/server.js#L27) · `SIGTERM` — Route SIGTERM into the same idempotent shutdown function.
+- [ ] **F080** [server.js L29](../backend/src/server.js#L29) · `graceful close callback` — Ensure clean shutdown closes both resources once and does not force success on a failed close.
+- [ ] **F086** [logger.js L11](../backend/src/utils/logger.js#L11) · `formatMessage` — Centralize metadata formatting and redaction. Test message, metadata and error objects.
+- [ ] **F087** [logger.js L28](../backend/src/utils/logger.js#L28) · `info` — Keep info logging for operational events. Test secrets and personal fields omitted.
+- [ ] **F088** [logger.js L31](../backend/src/utils/logger.js#L31) · `success` — Keep success logging after successful commits. Test no false positive on rollback.
+- [ ] **F089** [logger.js L34](../backend/src/utils/logger.js#L34) · `warn` — Keep warning logging for expected recoverable failures. Verify no secrets in context.
+- [ ] **F090** [logger.js L37](../backend/src/utils/logger.js#L37) · `error` — Log unexpected errors once. Verify clients receive safe error messages.
+- [ ] **F091** [logger.js L40](../backend/src/utils/logger.js#L40) · `debug` — Keep debug suppressed in production. Verify environment-specific output and sanitized metadata.
+
+### 3. Students and photo uploads
+
+- [ ] **F024** [studentController.js L11](../backend/src/controllers/studentController.js#L11) · `invalid` — Retire local response helper after mapping input errors centrally. Test the same 400 envelope.
+- [ ] **F025** [studentController.js L15](../backend/src/controllers/studentController.js#L15) · `listStudents` — Delegate to studentService.listStudents → countMatching and findPage. Verify incomplete filtering, count and clamping.
+- [ ] **F026** [studentController.js L19](../backend/src/controllers/studentController.js#L19) · `page and limit every` — Keep page and limit predicate in parseStudentList. Reject arrays, zero, decimals, oversize and invalid types.
+- [ ] **F027** [studentController.js L28](../backend/src/controllers/studentController.js#L28) · `search fields map` — Move field pattern mapping to studentRepository.buildStudentFilter. Test literal punctuation across five fields.
+- [ ] **F028** [studentController.js L44](../backend/src/controllers/studentController.js#L44) · `saveStudent` — Split into createStudent and updateStudent, sharing persistStudent. Cover photo-only edits, clearing, duplicate ID and rejected uploads.
+- [ ] **F029** [studentController.js L80](../backend/src/controllers/studentController.js#L80) · `discard failure catch` — Move cleanup catch to persistStudent. Test cleanup refusal preserves original failure and no old asset is removed.
+- [ ] **F035** [studentPhoto.js L8](../backend/src/middleware/studentPhoto.js#L8) · `matchesImage` — Keep file type/signature helper in upload middleware. Test valid formats, malformed content and empty file.
+- [ ] **F036** [studentPhoto.js L21](../backend/src/middleware/studentPhoto.js#L21) · `receiveStudentPhoto` — Retain middleware after authentication. Test size, count, fields and JSON without photo.
+- [ ] **F037** [studentPhoto.js L22](../backend/src/middleware/studentPhoto.js#L22) · `Multer completion` — Keep Multer callback local. Verify 413 vs 400 and exactly one next call on success.
+- [ ] **F043** [Student.js L3](../backend/src/models/Student.js#L3) · `isWebUrl` — Keep isWebUrl in schema validation. Test optional, supported schemes, malformed URL and embedded credentials.
+- [ ] **F044** [Student.js L18](../backend/src/models/Student.js#L18) · `aceId.required` — Retain conditional ACE ID requirement. Test new record, incomplete edit and attempt to remove an assigned ID.
+- [ ] **F045** [Student.js L33](../backend/src/models/Student.js#L33) · `isIncomplete getter` — Preserve isIncomplete JSON virtual through mapping. Test true before assignment and false afterwards.
+- [ ] **F082** [studentPhotos.js L3](../backend/src/services/studentPhotos.js#L3) · `hasCloudinaryConfig` — Move hasCloudinaryConfig to configuration. Test URL precedence and complete vs partial settings.
+- [ ] **F083** [studentPhotos.js L8](../backend/src/services/studentPhotos.js#L8) · `getCloudinary` — Build a lazy Cloudinary client with injected settings. Verify no configuration is required for text-only edits.
+- [ ] **F084** [studentPhotos.js L22](../backend/src/services/studentPhotos.js#L22) · `uploadStudentPhoto` — Move uploadStudentPhoto to photos.upload. Check generated ID, folder, allowed types, HTTPS URL and no overwrite.
+- [ ] **F085** [studentPhotos.js L37](../backend/src/services/studentPhotos.js#L37) · `discardStudentPhoto` — Move discardStudentPhoto to photos.discard. Test only a new rejected asset is eligible for cleanup.
+
+### 4. Authentication and access
+
+- [ ] **F015** [authController.js L8](../backend/src/controllers/authController.js#L8) · `generateToken` — Move signing to tokenProvider.sign. Inject claims and expiry. Test matching claims and no credential in profile.
+- [ ] **F016** [authController.js L31](../backend/src/controllers/authController.js#L31) · `login` — Delegate to authService.login → admins.findForLogin, matchesPassword and tokenProvider.sign. Test 400/401/403/200.
+- [ ] **F017** [authController.js L107](../backend/src/controllers/authController.js#L107) · `getMe` — Delegate to authService.getProfile → admins.findById and presenter. Test missing account and exact public fields.
+- [ ] **F030** [authMiddleware.js L8](../backend/src/middleware/authMiddleware.js#L8) · `protectAdmin` — Extract token parsing and authService.authenticate → tokenProvider.verify and admins.findById. Cover blocked and absent accounts.
+- [ ] **F031** [authMiddleware.js L58](../backend/src/middleware/authMiddleware.js#L58) · `requireSuperAdmin` — Use adminAccess.isSuperAdmin in the guard. Test flag, exact role, root email and forbidden actor.
+- [ ] **F041** [Admin.js L73](../backend/src/models/Admin.js#L73) · `comparePassword` — Keep comparePassword in model, expose via repository login record only. Test valid and invalid comparisons.
+
+### 5. Admin management
+
+- [ ] **F008** [adminController.js L9](../backend/src/controllers/adminController.js#L9) · `getAdmins` — Delegate to adminService.listAdmins → admins.listManaged. Verify role exclusions, sort fallback, filters and paging.
+- [ ] **F009** [adminController.js L84](../backend/src/controllers/adminController.js#L84) · `validateAdminPassword` — Extract validators/admin.validateAdminPassword. Test every rule and first error order.
+- [ ] **F010** [adminController.js L112](../backend/src/controllers/adminController.js#L112) · `createAdmin` — Delegate to adminService.createAdmin → emailExists and create. Test duplicate, safe 201 payload and single hash.
+- [ ] **F011** [adminController.js L205](../backend/src/controllers/adminController.js#L205) · `getAdminById` — Delegate to adminService.getAdmin → admins.findById. Test malformed, absent and password-free success.
+- [ ] **F012** [adminController.js L237](../backend/src/controllers/adminController.js#L237) · `updateAdmin` — Delegate to adminService.updateAdmin → prepareEdit and commit. Test omitted fields, changed email, self-block, role and password policy.
+- [ ] **F013** [adminController.js L343](../backend/src/controllers/adminController.js#L343) · `toggleBlockAdmin` — Delegate to adminService.setBlocked → prepareEdit and commit. Test explicit state, toggle and protected targets.
+- [ ] **F014** [adminController.js L413](../backend/src/controllers/adminController.js#L413) · `deleteAdmin` — Delegate to adminService.deleteAdmin → findById and deleteById. Test self, protected, missing and successful deletion.
+- [ ] **F040** [Admin.js L59](../backend/src/models/Admin.js#L59) · `pre-save hook` — Retain one password hashing owner in the model after migrating every writer. Verify unrelated saves leave stored values unchanged.
+
+### 6. Contact intake, reads and dates
+
+- [ ] **F018** [contactController.js L11](../backend/src/controllers/contactController.js#L11) · `formatSubmission` — Move formatting to presenters/contact. Test fallback history with no mutation and no duplicate entries.
+- [ ] **F019** [contactController.js L31](../backend/src/controllers/contactController.js#L31) · `submitContactForm` — Delegate to contactService.submitContact → findDuplicate or createSubmission. Test 200 vs 201 and zero Sheets calls.
+- [ ] **F020** [contactController.js L116](../backend/src/controllers/contactController.js#L116) · `getContactSubmissions` — Delegate to contactService.listContacts → contacts.listPage. Test all filters and same-match count, page, aggregation.
+- [ ] **F022** [contactController.js L244](../backend/src/controllers/contactController.js#L244) · `getContactSubmissionById` — Delegate to contactService.getContact → contacts.findById. Verify 400, 404 and matching list/detail shape.
+- [ ] **F038** [validateContact.js L31](../backend/src/middleware/validateContact.js#L31) · `validateContactForm` — Extract parseContactForm and keep an HTTP wrapper. Test conditional fields, normalization and complete error map.
+- [ ] **F039** [validateContact.js L101](../backend/src/middleware/validateContact.js#L101) · `domain lookup` — Move option lookup to canonicalDomain. Test case-insensitive matching and rejection of unknown domains.
+- [ ] **F092** [submissionDateRange.js L5](../backend/src/utils/submissionDateRange.js#L5) · `midnight` — Keep IST day boundary helper pure. Test invalid dates, timezone offsets and missing zone.
+- [ ] **F093** [submissionDateRange.js L17](../backend/src/utils/submissionDateRange.js#L17) · `submissionDateRange` — Return neutral date bounds to the query builder. Verify half-open end, reversed ranges, leap years and one-sided filters.
+
+### 7. Enquiry statistics and lifecycle
+
+- [ ] **F021** [contactController.js L199](../backend/src/controllers/contactController.js#L199) · `byStatus reduce` — Extract initialStatusCounts inside summarizeContactStats. Test ten zero-filled keys, category totals and empty pages.
+- [ ] **F023** [contactController.js L276](../backend/src/controllers/contactController.js#L276) · `updateEnquiryStatus` — Delegate to contactService.updateLifecycle → prepareLifecycleEdit and commitLifecycle. Cover the full transition grid, schedule, notes, override, feedback retention and audit.
+- [ ] **F042** [ContactSubmission.js L173](../backend/src/models/ContactSubmission.js#L173) · `statusHistory default` — Keep per-document statusHistory default factory. Verify independent arrays, initial system entry and model timestamp.
+
+### 8. Sheets integration
+
+- [ ] **F081** [googleSheetService.js L15](../backend/src/services/googleSheetService.js#L15) · `syncToGoogleSheets` — Split syncToGoogleSheets into sheetSyncService, googleSheetsClient and contacts.recordSyncSuccess/Failure. Test failures without retrying a successful append.
+
+### 9. Maintenance commands
+
+- [ ] **F047** [cloneToTestDb.js L10](../backend/src/scripts/cloneToTestDb.js#L10) · `cloneDatabase` — Extract cloneService.planClone and applyClone → maintenanceRepository. Require distinct allowed targets, scoped copy and post-copy validation.
+- [ ] **F048** [cloneToTestDb.js L68](../backend/src/scripts/cloneToTestDb.js#L68) · `CLI success` — Move success path to CLI runner. Verify disconnect before zero exit and no work on module import.
+- [ ] **F049** [cloneToTestDb.js L69](../backend/src/scripts/cloneToTestDb.js#L69) · `CLI failure` — Move failure path to CLI runner. Test nonzero exit and failure before destructive steps.
+- [ ] **F050** [importFromGoogleSheet.js L21](../backend/src/scripts/importFromGoogleSheet.js#L21) · `parseCSV` — Extract pure CSV parser. Test quotes, embedded commas and line endings.
+- [ ] **F051** [importFromGoogleSheet.js L74](../backend/src/scripts/importFromGoogleSheet.js#L74) · `parseTimestamp` — Extract timestamp parser with injected clock. Preserve source date order and current timezone behavior.
+- [ ] **F052** [importFromGoogleSheet.js L83](../backend/src/scripts/importFromGoogleSheet.js#L83) · `importFromGoogleSheet` — Move import workflow into sheetImportService → CSV adapter, row mapper and contacts.findImportedMatch/createImported. Test repeat counts.
+- [ ] **F053** [importFromGoogleSheet.js L200](../backend/src/scripts/importFromGoogleSheet.js#L200) · `CLI success` — Report inserted/skipped/total after completion. Disconnect once.
+- [ ] **F054** [importFromGoogleSheet.js L203](../backend/src/scripts/importFromGoogleSheet.js#L203) · `CLI failure` — Return sanitized import error with nonzero exit. Test missing fallback and fetch failure.
+- [ ] **F055** [markCurrentEnquiriesAsBrototype.js L9](../backend/src/scripts/markCurrentEnquiriesAsBrototype.js#L9) · `markCurrentEnquiriesAsBrototype` — Move categorization to maintenance service and selective bulk repository update. Test mixed categories and repeat execution.
+- [ ] **F056** [markCurrentEnquiriesAsBrototype.js L49](../backend/src/scripts/markCurrentEnquiriesAsBrototype.js#L49) · `CLI success` — Preserve final counts and successful CLI teardown.
+- [ ] **F057** [markCurrentEnquiriesAsBrototype.js L53](../backend/src/scripts/markCurrentEnquiriesAsBrototype.js#L53) · `CLI failure` — Report failure once and disconnect even after a failed write.
+- [ ] **F058** [seedAdmin.js L9](../backend/src/scripts/seedAdmin.js#L9) · `seedAdmin` — Extract ensureRootAdmin → admins.findByEmail and create or prepareEdit. Test idempotence and existing password preservation.
+- [ ] **F059** [seedAdmin.js L62](../backend/src/scripts/seedAdmin.js#L62) · `CLI success` — Move success log and disconnect to runner. No password output.
+- [ ] **F060** [seedAdmin.js L66](../backend/src/scripts/seedAdmin.js#L66) · `CLI failure` — Map seed failure to process exit code only at CLI boundary.
+- [ ] **F061** [seedDatabase.js L493](../backend/src/scripts/seedDatabase.js#L493) · `seedDatabase` — Split sample setup, clean operation, duplicate checks and counts. Test synthetic data, opt-in cleanup and stable second run.
+- [ ] **F062** [seedDatabase.js L678](../backend/src/scripts/seedDatabase.js#L678) · `CLI success` — Keep clean flag parsing at entry and await all summaries before exit.
+- [ ] **F063** [seedDatabase.js L681](../backend/src/scripts/seedDatabase.js#L681) · `CLI failure` — Ensure failed seeding reports one error, closes resources and cannot continue to subsequent writes.
+
+## Wiring and delivery ledger
+
+- [ ] **W01** Capture all 21 HTTP method/path pairs with isolated fixtures. Pin status, exact response field names, messages, headers where relevant, authorization, and database or provider activity. Count the four aliases separately.
+- [ ] **W02** [authRoutes.js](../backend/src/routes/authRoutes.js) — inject the auth controller and guard. Only GET /me requires authentication. Verify mounted route prefixes and order.
+- [ ] **W03** [adminRoutes.js](../backend/src/routes/adminRoutes.js) — retain both guards on all six bindings, including PUT edits and the distinct PATCH toggle. Test ordinary admin denial and super-admin access.
+- [ ] **W04** [contactRoutes.js](../backend/src/routes/contactRoutes.js) — preserve the public multipart form, three protected operations, both mount paths and validation errors. Update obsolete route comments. Test the current lifecycle endpoint only.
+- [ ] **W05** [apiRoutes.js](../backend/src/routes/apiRoutes.js) — extract studentRoutes.js, split POST and PATCH handlers and keep authorization ahead of file handling. Verify no duplicate mounts, clients cannot write photo URLs directly, and /health stays available.
+- [ ] **W06** [app.js](../backend/src/app.js) and proposed dependencies.js — construct repositories, clients, services, controllers and routers in one place. No implicit connection or network effect from module imports. Inject test doubles without modifying global environment state.
+- [ ] **W07** Add a shared Express 4 async wrapper and typed error mapping. Add a repeatable dependency check for model imports and database driver calls in HTTP and service modules. Keep an explicit exception list for connection bootstrap, model declarations and isolated fixtures.
+- [ ] **W08** [studentApi.test.js](../backend/test/studentApi.test.js) — retain the five existing backend checks, including subtests. Migrate tests to injected clients, use real middleware for route coverage and retain independent MongoDB index tests.
+- [ ] **W09** [package.json](../backend/package.json) — keep public npm entry points working, separate local test suites from operational commands, and verify a clean install. Change lockfile only for real dependency changes.
+- [ ] **W10** [README.md](../backend/README.md) and [.env.example](../backend/.env.example) — document ownership, settings, isolated testing, explicit maintenance execution, rollback and verification. Do not copy live values, photos or student records.
+
+## Configuration and cleanup ledger
+
+Resolve these in small, labeled commits. First characterize existing behavior, then make any intentional configuration changes with explicit deployment checks. **Remove old literal values from executable paths and examples. Never retain a secret in a comment.** Keep constants that encode a stable product rule, such as the ACE ID range, lifecycle table and upload limits, together with their tests.
+
+- [ ] **C01 · JWT configuration** — [authController.js](../backend/src/controllers/authController.js#L8) and [authMiddleware.js](../backend/src/middleware/authMiddleware.js#L26). Replace duplicate signing and verification fallbacks with one validated JWT_SECRET setting. Require it before serving authenticated traffic. Tests inject their own temporary value. Verify a missing setting gives an actionable startup message with no value. Deploy configuration before enforcing this change.
+- [ ] **C02 · Root identity** — centralize ADMIN_EMAIL normalization across authentication, administrator management and seeds. Remove hardcoded identity fallbacks after configuration is provisioned. Keep the existing role and flag semantics explicit. Test all policy branches without introducing a new privilege rule.
+- [ ] **C03 · Seed inputs** — [seedAdmin.js](../backend/src/scripts/seedAdmin.js#L13) and [seedDatabase.js](../backend/src/scripts/seedDatabase.js#L499). Replace embedded bootstrap passwords, names, phone numbers and reusable sample credentials with explicitly supplied seed-only settings or disposable generated fixtures. Do not require a seed password just to start the API. Avoid resetting existing accounts. Keep sample seeding out of production.
+- [ ] **C04 · Password ownership** — [adminController.js](../backend/src/controllers/adminController.js#L164) and [Admin.js](../backend/src/models/Admin.js#L59). Eliminate repeated rounds parsing and duplicate hashing paths only after all create/update/seed writers have model-hook tests. Retain existing stored values. Document why unchanged passwords bypass hashing.
+- [ ] **C05 · Environment and database selection** — [db.js](../backend/src/config/db.js) and [corsOptions.js](../backend/src/config/corsOptions.js). Parse flags, positive integer settings, name and origin lists centrally. Preserve current defaults during extraction. Move deployment addresses out of code, permit local-only development defaults and fail clearly for missing required production configuration. Test the default database selection and explicit override independently.
+- [ ] **C06 · External URLs** — remove embedded provider destinations from [googleSheetService.js](../backend/src/services/googleSheetService.js#L4) and [importFromGoogleSheet.js](../backend/src/scripts/importFromGoogleSheet.js#L14). Use server-side configuration for the web app and CSV source. Document transition from the legacy VITE setting before retiring it. Validate only when invoked. Test absent settings without calling a live provider.
+- [ ] **C07 · Dead code and misleading comments** — remove the unused Sheets import and commented scheduling block in [contactController.js](../backend/src/controllers/contactController.js#L98). Replace outdated status lists and claims about automatic sync with accurate documentation. Keep optional sync functionality isolated until its future is decided. Verify submission makes zero outbound calls.
+- [ ] **C08 · Photo settings** — keep provider credentials server-side. Consolidate the URL and separate variable paths. Move the environment-specific asset folder to configuration. Preserve the configured destination and public ID prefix. Verify no Cloudinary client initialization for text-only requests. Document cleanup limits without changing permissions.
+- [ ] **C09 · Logging and responses** — replace direct logging of request details, emails, phone numbers, provider response text and configured URLs with allowlisted metadata and operation IDs. Check application logs, request logging and returned errors using synthetic markers. Production errors must omit stack traces and internals.
+- [ ] **C10 · Database copies and bulk updates** — [cloneToTestDb.js](../backend/src/scripts/cloneToTestDb.js#L10), seed clean mode and category updates. Require explicit target checks, no work on import, preview and scoped execution. Keep destructive commands inaccessible from the web process. Verify a synthetic failure does not empty the prior target. Never run these jobs as part of the refactor.
+- [ ] **C11 · Test isolation** — [testAll.js](../backend/src/scripts/testAll.js#L25). Eliminate fixed-port startup, shared-account cleanup and dependence on real environment credentials. Use generated test users, local disposable databases, port 0 and teardown in finally. Preserve realistic synthetic negative test cases.
+- [ ] **C12 · Final removal pass** — after all call sites move, remove obsolete controller helpers, unused imports, unused compatibility exports, dead fixtures and stale docs. Confirm consumer references and tests before retiring any command. Do not remove live data, historical fields, existing npm entry points or unrelated frontend assets.
+
+### Comment policy for implementation
+
+Use concise comments when a future change could break an intentional rule. Examples include the following.
+
+```js
+// Apply the same filter to totals and stats before paginating rows.
+// Preserve selection feedback when the candidate moves to ONBOARDED.
+// A timed-out database write may have committed. Keep its uploaded photo.
+```
+
+For a deferred change, attach an ID, the reason, and a removal condition. One example is `TODO(C06) Keep the legacy Sheets variable until all deployments supply the server setting.` Remove the comment when the condition is met. Do not leave disabled blocks, private values or comments that merely restate a function name.
+
+### Final acceptance
+
+- All 115 rows have evidence or a retained-with-reason decision. A blocked row stays open.
+- All 15 business operations use services. Repository modules own database operations in runtime workflows and maintenance commands. HTTP, provider code and test fixtures keep their defined boundaries.
+- The 21 bindings retain their contracts. The 10-status transition matrix and filtered statistics pass. Clean deployments require only documented settings. Report intentional behavior changes separately.
+- No live migration, production seed, database clone, automatic Sheet append, credential rotation or provider permission change is part of the refactor.
