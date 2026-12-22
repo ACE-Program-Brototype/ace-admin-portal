@@ -10,6 +10,7 @@
     "seed": "node src/scripts/seedDatabase.js",
     "seed:clean": "node src/scripts/seedDatabase.js --clean",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "sync:test-db": "node src/scripts/cloneToTestDb.js",
     "import:sheet": "node src/scripts/importFromGoogleSheet.js",
     "migrate:call-status": "node src/scripts/backfillEnquiryCallStatus.js",
     "test": "node src/scripts/testAll.js"

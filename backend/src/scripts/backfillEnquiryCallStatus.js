@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
-import { connectDB } from '../config/db.js';
+import { connectDB, getDatabaseName } from '../config/db.js';
 import { ContactSubmission } from '../models/ContactSubmission.js';
 import { CALL_STATUSES, DEFAULT_CALL_STATUS } from '../utils/callStatus.js';
 import { logger } from '../utils/logger.js';
@@ -37,9 +37,10 @@ const run = async () => {
   mongoose.set('autoIndex', false);
 
   try {
+    const expectedDbName = getDatabaseName();
     const db = await connectDB();
-    if (!db || db.connection.name !== 'ace') {
-      throw new Error('Expected a connection to the ace database');
+    if (!db || db.connection.name !== expectedDbName) {
+      throw new Error(`Expected a connection to the ${expectedDbName} database`);
     }
 
     const summary = await backfillEnquiryCallStatus(ContactSubmission.collection, { dryRun });
