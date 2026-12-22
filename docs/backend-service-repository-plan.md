@@ -1,6 +1,8 @@
 # ACE Admin Portal backend refactor
 
-**Planning only • `fix/backend-service-repository-refactor` • baseline `57f6c96` from `test`**
+**Original design • `fix/backend-service-repository-refactor` • baseline `57f6c96` from `test`**
+
+All nine phases are complete. See the [implementation record](backend-refactor-checklist.md#implementation-record) for the delivered functions, commits, tests and intentional changes. The remaining text describes the original design against the baseline revision. Use the [current backend guide](../backend/README.md) for setup and commands.
 
 The goal is to make each use case testable without starting Express or connecting to MongoDB. A developer should be able to change a student upload rule in one service, change a MongoDB projection in one repository, or change an HTTP response in one controller without editing all three.
 
@@ -77,7 +79,7 @@ scripts/        existing command entry points
 
 ## 2. Test isolation and HTTP contracts
 
-**First implementation task.** [getDatabaseName and connectDB](../backend/src/config/db.js) use `MONGODB_DB_NAME` when present, otherwise `ace` in production or `ace-test` in other environments. [runTotalApplicationTest](../backend/src/scripts/testAll.js) connects, seeds an admin, deletes matching records and runs writes. A shared `ace-test` database is also unsuitable for this suite. Inject an isolated connection and verify its actual database name before setup or cleanup. Never run the clone command to prepare unit tests.
+**First implementation task.** [getDatabaseName and connectDB](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/config/db.js) use `MONGODB_DB_NAME` when present, otherwise `ace` in production or `ace-test` in other environments. [runTotalApplicationTest](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/scripts/testAll.js) connects, seeds an admin, deletes matching records and runs writes. A shared `ace-test` database is also unsuitable for this suite. Inject an isolated connection and verify its actual database name before setup or cleanup. Never run the clone command to prepare unit tests.
 
 1. Add `test/helpers/testDatabase.js` with an explicit local Mongo connection and a generated test-only database name. Bind the three models to that connection. Refuse real database names or nonlocal hosts before seeding or deleting anything. Close the connection and remove only the database created by this run in teardown.
 2. Pass test repositories, a deterministic clock, fake photo and Sheets clients, and a test token provider into the app. Use real Express routes for HTTP tests, including middleware. Keep isolated repository tests with actual Mongoose indexes initialized.
@@ -97,7 +99,7 @@ scripts/        existing command entry points
 
 ## 3. Students and Cloudinary
 
-Start here as the first feature. [studentController.js](../backend/src/controllers/studentController.js) combines input parsing, queries, validation, upload, persistence, error mapping and cleanup. [studentPhotos.js](../backend/src/services/studentPhotos.js) already provides a useful SDK boundary. Keep uploads on the backend.
+Start here as the first feature. [studentController.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/controllers/studentController.js) combines input parsing, queries, validation, upload, persistence, error mapping and cleanup. [studentPhotos.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/services/studentPhotos.js) already provides a useful SDK boundary. Keep uploads on the backend.
 
 ### Route and function map
 
@@ -139,11 +141,11 @@ Move the three bindings from `apiRoutes.js` to `studentRoutes.js`, mounted at `/
 | Database timeout with uncertain commit | Avoid deleting a possibly referenced asset. Log the failed operation for reconciliation. No automatic retry of a create operation. |
 | Existing student replaces a photo successfully | Store the new URL and public ID together. Keep existing retention behavior. Any change to delete permissions or old-asset retention needs separate scope. |
 
-**Tests.** Keep [studentApi.test.js](../backend/test/studentApi.test.js). Add service tests with spies for operation order, no-provider edits, failed cleanup and uncertain commits. Exercise the actual router for auth before multipart parsing. Keep concurrent duplicate-ID testing against MongoDB and verify repeated emails remain legal.
+**Tests.** Keep [studentApi.test.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/test/studentApi.test.js). Add service tests with spies for operation order, no-provider edits, failed cleanup and uncertain commits. Exercise the actual router for auth before multipart parsing. Keep concurrent duplicate-ID testing against MongoDB and verify repeated emails remain legal.
 
 ## 4. Authentication and authorization
 
-Sources include [authController.js](../backend/src/controllers/authController.js), [authMiddleware.js](../backend/src/middleware/authMiddleware.js) and [Admin.js](../backend/src/models/Admin.js).
+Sources include [authController.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/controllers/authController.js), [authMiddleware.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/middleware/authMiddleware.js) and [Admin.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/models/Admin.js).
 
 | Current entry | Proposed destination and behavior | Acceptance test |
 |---|---|---|
@@ -159,7 +161,7 @@ Sources include [authController.js](../backend/src/controllers/authController.js
 
 ## 5. Administrator management
 
-Keep [adminRoutes.js](../backend/src/routes/adminRoutes.js) behind both guards. Share the repository with authentication. Use [adminController.js](../backend/src/controllers/adminController.js) as the response reference.
+Keep [adminRoutes.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/routes/adminRoutes.js) behind both guards. Share the repository with authentication. Use [adminController.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/controllers/adminController.js) as the response reference.
 
 | Current entry | Service and repository sequence | Preserve and test |
 |---|---|---|
@@ -175,7 +177,7 @@ Keep [adminRoutes.js](../backend/src/routes/adminRoutes.js) behind both guards. 
 
 ## 6. Enquiries and history
 
-The main source is [contactController.js](../backend/src/controllers/contactController.js). Treat the public form, paged reads, filtered statistics and lifecycle as four separate workflows. Keep the same router mounted at both `/api/contact` and `/api/contact-form`. Only POST is public. Do not turn onboarding into automatic student creation.
+The main source is [contactController.js](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/controllers/contactController.js). Treat the public form, paged reads, filtered statistics and lifecycle as four separate workflows. Keep the same router mounted at both `/api/contact` and `/api/contact-form`. Only POST is public. Do not turn onboarding into automatic student creation.
 
 ### Public form
 
@@ -243,7 +245,7 @@ Use independent expected fixtures for all 100 source and target pairs (10 × 10)
 
 ## 7. Google Sheets
 
-[syncToGoogleSheets](../backend/src/services/googleSheetService.js) currently constructs the provider request and updates MongoDB in one function. The invocation in the contact controller is commented out. Preserve that disabled state. Remove the unused controller import and dead scheduling block after adding a zero-call test. Do not add a queue, cron task or automatic retries.
+[syncToGoogleSheets](https://github.com/ACE-Program-Brototype/ace-admin-portal/blob/57f6c9655f52b514a149a386382491c71990bec2/backend/src/services/googleSheetService.js) currently constructs the provider request and updates MongoDB in one function. The invocation in the contact controller is commented out. Preserve that disabled state. Remove the unused controller import and dead scheduling block after adding a zero-call test. Do not add a queue, cron task or automatic retries.
 
 | Proposed function | Owner and work | Test |
 |---|---|---|
