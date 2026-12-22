@@ -124,7 +124,12 @@ export const EnquiriesPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Metrics Cards */}
-      <StatsCards total={total} submissions={submissions} isLoading={isLoading} />
+      <StatsCards
+        total={total}
+        stats={data?.stats}
+        submissions={submissions}
+        isLoading={isLoading}
+      />
 
       {/* Filters Bar: Status, General/Brototype, Date Range (startDate & endDate), Sort */}
       <FilterBar

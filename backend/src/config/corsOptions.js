@@ -1,19 +1,20 @@
 import { logger } from '../utils/logger.js';
 
-// Default allowed origins requested: localhost:5173 and ace.brototype.com
+// Default allowed origins requested: localhost:5173, ace.brototype.com, and test-ace-admin-portal.vercel.app
 const defaultOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:5175',
   'http://127.0.0.1:5175',
   'https://ace.brototype.com',
-  'http://ace.brototype.com'
+  'http://ace.brototype.com',
+  'https://test-ace-admin-portal.vercel.app'
 ];
 
 // Combine with any extra comma-separated origins from environment variables
 const envOrigins = (process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || '')
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
 export const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));

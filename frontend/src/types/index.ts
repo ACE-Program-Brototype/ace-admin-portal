@@ -106,12 +106,20 @@ export interface UpdateEnquiryStatusPayload {
   adminOverride?: boolean;
 }
 
+export interface SubmissionsStats {
+  total: number;
+  brototype: number;
+  general: number;
+  byStatus: Record<EnquiryLifecycleStatus, number>;
+}
+
 export interface SubmissionsResponse {
   success: boolean;
   count: number;
   total: number;
   page: number;
   pages: number;
+  stats?: SubmissionsStats;
   data: ContactSubmission[];
 }
 

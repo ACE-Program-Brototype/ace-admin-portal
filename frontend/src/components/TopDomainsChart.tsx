@@ -77,11 +77,11 @@ export const TopDomainsChart: React.FC<TopDomainsChartProps> = ({ domains, isLoa
                         className="flex-1 h-full flex flex-col items-center justify-end group"
                         title={`${domain}: ${count} (${sharePct}%)`}
                       >
-                        <span className="text-[11px] font-mono font-semibold text-zinc-200 mb-1.5 group-hover:text-emerald-300 transition-colors">
+                        <span className="text-[11px] font-mono font-semibold text-zinc-200 mb-1.5 group-hover:text-white transition-colors">
                           {count}
                         </span>
                         <div
-                          className="w-full max-w-14 rounded-t-lg bg-gradient-to-t from-emerald-500/20 via-emerald-500/55 to-emerald-400/90 border border-b-0 border-emerald-400/40 group-hover:from-emerald-500/35 group-hover:to-emerald-300 transition-all duration-300 shadow-sm"
+                          className="w-full max-w-14 rounded-t-lg bg-gradient-to-t from-zinc-800/60 via-zinc-500/65 to-zinc-200/85 border border-b-0 border-zinc-400/35 group-hover:from-zinc-700/80 group-hover:via-zinc-400/80 group-hover:to-zinc-100 transition-all duration-300 shadow-sm"
                           style={{ height: `${heightPct}%` }}
                         />
                       </div>

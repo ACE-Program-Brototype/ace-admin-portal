@@ -6,7 +6,7 @@ import { StatsCards } from '../components/StatsCards';
 import { TodaysMeetings } from '../components/TodaysMeetings';
 import { TopDomainsChart } from '../components/TopDomainsChart';
 import { SubmissionsTable } from '../components/SubmissionsTable';
-import { Inbox, ArrowRight, Sparkles } from 'lucide-react';
+import { Inbox, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const DashboardOverviewPage: React.FC = () => {
@@ -69,33 +69,20 @@ export const DashboardOverviewPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Welcome Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-zinc-900 via-zinc-900/90 to-zinc-950 border border-zinc-800 rounded-2xl p-6 sm:p-7 shadow-sm">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700/60 text-[11px] font-medium mb-2.5">
-              <Sparkles className="w-3 h-3 text-amber-400" />
-              <span>Admin Console</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">
-              Welcome back, {user?.name || 'Admin'}
-            </h1>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-xl">
-              Monitor incoming student applications, Google Sheets synchronization, and domain preferences across the ACE community.
-            </p>
-          </div>
+      {/* Welcome Header */}
+      <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="text-lg sm:text-xl font-semibold text-zinc-100 tracking-tight">
+          Welcome back, {user?.name || 'Admin'}
+        </h1>
 
-          <div className="flex-shrink-0">
-            <Link
-              to="/enquiries"
-              className="inline-flex items-center space-x-2 px-4 py-2.5 bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs rounded-xl transition shadow-sm cursor-pointer"
-            >
-              <Inbox className="w-4 h-4" />
-              <span>View All Enquiries</span>
-              <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Link>
-          </div>
-        </div>
+        <Link
+          to="/enquiries"
+          className="inline-flex items-center space-x-2 px-3.5 py-2 bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs rounded-lg transition shadow-sm cursor-pointer self-start sm:self-auto flex-shrink-0"
+        >
+          <Inbox className="w-4 h-4" />
+          <span>View All Enquiries</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
       </div>
 
       {/* Metrics Cards */}
@@ -103,7 +90,12 @@ export const DashboardOverviewPage: React.FC = () => {
         <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">
           Overview Metrics
         </h2>
-        <StatsCards total={total} submissions={submissions} isLoading={isLoading} />
+        <StatsCards
+          total={total}
+          stats={data?.stats}
+          submissions={submissions}
+          isLoading={isLoading}
+        />
       </div>
 
       {/* Today's Scheduled Evaluation Meetings */}

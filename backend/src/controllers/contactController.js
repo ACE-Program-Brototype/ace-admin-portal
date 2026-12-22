@@ -191,10 +191,41 @@ export const getContactSubmissions = async (req, res, next) => {
 
     const sort = req.query.sort || '-createdAt';
 
-    const [total, submissions] = await Promise.all([
+    const [total, submissions, groupedStats] = await Promise.all([
       ContactSubmission.countDocuments(query),
-      ContactSubmission.find(query).sort(sort).skip(skip).limit(limit)
+      ContactSubmission.find(query).sort(sort).skip(skip).limit(limit),
+      ContactSubmission.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: {
+              status: { $ifNull: ['$status', 'ENQUIRED'] },
+              isBrototypeStudent: '$isBrototypeStudent'
+            },
+            count: { $sum: 1 }
+          }
+        }
+      ])
     ]);
+
+    const byStatus = ENQUIRY_STATUSES.reduce((acc, statusKey) => {
+      acc[statusKey] = 0;
+      return acc;
+    }, {});
+    let brototype = 0;
+    let general = 0;
+
+    for (const row of groupedStats) {
+      const rowStatus = row._id?.status || 'ENQUIRED';
+      if (Object.prototype.hasOwnProperty.call(byStatus, rowStatus)) {
+        byStatus[rowStatus] += row.count;
+      }
+      if (row._id?.isBrototypeStudent === 'yes') {
+        brototype += row.count;
+      } else {
+        general += row.count;
+      }
+    }
 
     const pages = Math.ceil(total / limit) || 1;
 
@@ -206,6 +237,12 @@ export const getContactSubmissions = async (req, res, next) => {
       total,
       page,
       pages,
+      stats: {
+        total,
+        brototype,
+        general,
+        byStatus
+      },
       data: formattedSubmissions
     });
   } catch (error) {
