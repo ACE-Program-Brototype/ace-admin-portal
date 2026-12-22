@@ -319,7 +319,7 @@ async function runTotalApplicationTest() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: 'admin@ace.com',
-        password: 'Admin@12345'
+        password: 'Admin@123'
       })
     });
     const loginData = await loginRes.json();

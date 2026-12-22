@@ -12,6 +12,7 @@ import {
   VALID_STATUS_TRANSITIONS,
   getStatusConfig
 } from '../utils/statusUtils';
+import { ConfirmStatusUpdateModal } from './ConfirmStatusUpdateModal';
 import {
   ArrowLeft,
   Calendar,
@@ -19,8 +20,8 @@ import {
   ExternalLink,
   FileText,
   AlertCircle,
-  Loader2,
-  ChevronDown
+  ChevronDown,
+  Edit3
 } from 'lucide-react';
 
 interface SubmissionDetailViewProps {
@@ -72,6 +73,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
   );
   const isStudent = submission.isBrototypeStudent === 'yes';
 
+  const [isEditing, setIsEditing] = useState<boolean>(false);
   const [selectedTargetStatus, setSelectedTargetStatus] = useState<EnquiryLifecycleStatus>(currentStatus);
   const [scheduledAt, setScheduledAt] = useState<string>(() => getDefaultScheduledAt(submission.scheduledAt));
   const [meetLink, setMeetLink] = useState<string>(submission.meetLink || '');
@@ -79,8 +81,21 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<UpdateEnquiryStatusPayload | null>(null);
+
+  const resetDraftFields = () => {
+    setSelectedTargetStatus(currentStatus);
+    setScheduledAt(getDefaultScheduledAt(submission.scheduledAt));
+    setMeetLink(submission.meetLink || '');
+    setFeedback(submission.feedback || '');
+    setNotes('');
+    setFeedbackError(null);
+    setErrorMessage(null);
+  };
 
   useEffect(() => {
+    setIsEditing(false);
+    setPendingPayload(null);
     setSelectedTargetStatus(currentStatus);
     setScheduledAt(getDefaultScheduledAt(submission.scheduledAt));
     setMeetLink(submission.meetLink || '');
@@ -94,6 +109,8 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
     mutationFn: (payload: UpdateEnquiryStatusPayload) =>
       updateEnquiryStatus(submission._id, payload),
     onSuccess: (updatedData) => {
+      setPendingPayload(null);
+      setIsEditing(false);
       queryClient.invalidateQueries({ queryKey: ['submissions'] });
       queryClient.invalidateQueries({ queryKey: ['submission', submission._id] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
@@ -110,6 +127,32 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
     }
   });
 
+  const existingLocalScheduledAt = submission.scheduledAt
+    ? getDefaultScheduledAt(submission.scheduledAt)
+    : '';
+  const hasScheduleChanges =
+    selectedTargetStatus === 'SCHEDULED' &&
+    (scheduledAt !== existingLocalScheduledAt || meetLink.trim() !== (submission.meetLink || ''));
+  const hasFeedbackChanges =
+    (selectedTargetStatus === 'SELECTED' || selectedTargetStatus === 'REJECTED') &&
+    feedback.trim() !== (submission.feedback || '');
+  const hasChanges =
+    selectedTargetStatus !== currentStatus ||
+    hasScheduleChanges ||
+    hasFeedbackChanges ||
+    notes.trim().length > 0;
+
+  const handleStartEditing = () => {
+    resetDraftFields();
+    setIsEditing(true);
+  };
+
+  const handleCancelEditing = () => {
+    resetDraftFields();
+    setPendingPayload(null);
+    setIsEditing(false);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedbackError(null);
@@ -120,9 +163,9 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
       return;
     }
 
-    if (selectedTargetStatus === currentStatus) {
+    if (!hasChanges) {
       setErrorMessage(
-        `Enquiry is already in "${statusCfg.label}" status. Please select a different status.`
+        'No changes detected. Please select a different status or update evaluation details.'
       );
       return;
     }
@@ -150,7 +193,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
 
     if (selectedTargetStatus === 'SCHEDULED') {
       payload.scheduledAt = new Date(scheduledAt).toISOString();
-      if (meetLink.trim()) payload.meetLink = meetLink.trim();
+      payload.meetLink = meetLink.trim();
     }
 
     if (feedback.trim()) {
@@ -161,7 +204,7 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
       payload.notes = notes.trim();
     }
 
-    mutation.mutate(payload);
+    setPendingPayload(payload);
   };
 
   const getFullHistory = () => {
@@ -370,159 +413,265 @@ export const SubmissionDetailView: React.FC<SubmissionDetailViewProps> = ({
           </div>
         </div>
 
-        {/* Right: Editable Status Panel */}
+        {/* Right: Read-Only / Editable Status & Evaluation Panel */}
         <div className="lg:col-span-1 bg-zinc-900/60 border border-zinc-800 rounded-xl p-5">
-          <h2 className="text-sm font-semibold text-zinc-100 mb-4">Change Status</h2>
-
-          <form noValidate onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="detail-status-select"
-                className="block text-xs font-medium text-zinc-300 mb-1.5"
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-semibold text-zinc-100">
+              {isEditing ? 'Update Status & Evaluation' : 'Status & Evaluation'}
+            </h2>
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={handleStartEditing}
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-white text-zinc-950 transition cursor-pointer shadow-xs"
               >
-                Status 
-              </label>
-              <div className="relative">
-                <select
-                  id="detail-status-select"
-                  value={selectedTargetStatus}
-                  disabled={allowedNextStatuses.length === 0}
-                  onChange={(e) => {
-                    setSelectedTargetStatus(e.target.value as EnquiryLifecycleStatus);
-                    setFeedbackError(null);
-                    setErrorMessage(null);
-                  }}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9 disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {availableStatusOptions.map((target) => {
-                    const cfg = getStatusConfig(target);
-                    const isCurrent = target === currentStatus;
-                    return (
-                      <option key={target} value={target} className="bg-zinc-900 text-zinc-100 py-1">
-                        {cfg.label} {isCurrent ? '(Current)' : ''}
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-              {selectedTargetStatus && (
-                <p className="text-[11px] text-zinc-400 mt-1.5 flex items-center gap-1.5">
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Update</span>
+              </button>
+            )}
+          </div>
+
+          {!isEditing ? (
+            <div className="space-y-4 text-xs">
+              <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2">
+                <span className="text-[11px] font-medium text-zinc-400 block">Current Status</span>
+                <div className="flex items-center">
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${getStatusConfig(selectedTargetStatus).dotClass}`}
-                  />
-                  <span>{getStatusConfig(selectedTargetStatus).description}</span>
-                </p>
+                    className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusCfg.badgeClass}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dotClass}`} />
+                    <span>{statusCfg.label}</span>
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">{statusCfg.description}</p>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2">
+                <span className="text-[11px] font-medium text-zinc-400 flex items-center space-x-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Evaluation Session</span>
+                </span>
+                {submission.scheduledAt ? (
+                  <div className="space-y-1.5">
+                    <div className="font-mono text-zinc-200">
+                      {formatDateTime(submission.scheduledAt)}
+                    </div>
+                    {submission.meetLink ? (
+                      <a
+                        href={submission.meetLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-purple-300 hover:text-purple-200 underline inline-flex items-center space-x-1 break-all"
+                      >
+                        <Video className="w-3.5 h-3.5 flex-shrink-0 text-purple-400" />
+                        <span>{submission.meetLink}</span>
+                        <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                      </a>
+                    ) : (
+                      <p className="text-[11px] text-zinc-500">No meeting link provided.</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-zinc-500">No evaluation session scheduled yet.</p>
+                )}
+              </div>
+
+              {(submission.feedback ||
+                currentStatus === 'SELECTED' ||
+                currentStatus === 'REJECTED') && (
+                <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1.5">
+                  <span className="text-[11px] font-medium text-zinc-400 flex items-center space-x-1.5">
+                    <FileText className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>Evaluation Feedback</span>
+                  </span>
+                  {submission.feedback ? (
+                    <p className="text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                      {submission.feedback}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-zinc-500">No evaluation feedback recorded.</p>
+                  )}
+                </div>
               )}
             </div>
-
-            {selectedTargetStatus === 'SCHEDULED' && (
-              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1 flex items-center space-x-1">
-                    <Calendar className="w-3.5 h-3.5 text-purple-400" />
-                    <span>
-                      Session Date & Time <span className="text-red-400">*</span>
-                    </span>
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={scheduledAt}
-                    onChange={(e) => setScheduledAt(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 focus:outline-none focus:border-zinc-500 transition [color-scheme:dark]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1 flex items-center justify-between">
-                    <span className="flex items-center space-x-1">
-                      <Video className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Meeting Link</span>
-                    </span>
-                    <span className="text-[10px] text-zinc-500 font-normal">Optional</span>
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="https://meet.google.com/..."
-                    value={meetLink}
-                    onChange={(e) => setMeetLink(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 transition"
-                  />
-                </div>
-              </div>
-            )}
-
-            {(selectedTargetStatus === 'SELECTED' || selectedTargetStatus === 'REJECTED') && (
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-zinc-300 flex items-center space-x-1">
-                  <FileText className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>
-                    Feedback <span className="text-red-400">*</span>
-                  </span>
+          ) : (
+            <form noValidate onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="detail-status-select"
+                  className="block text-xs font-medium text-zinc-300 mb-1.5"
+                >
+                  Status
                 </label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder={
-                    selectedTargetStatus === 'SELECTED'
-                      ? 'Enter reason for selection...'
-                      : 'Enter reason for rejection...'
-                  }
-                  value={feedback}
-                  onChange={(e) => {
-                    setFeedback(e.target.value);
-                    if (feedbackError) setFeedbackError(null);
-                  }}
-                  className={`w-full px-3 py-2 bg-zinc-950 border rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none transition resize-none ${
-                    feedbackError
-                      ? 'border-rose-500/60 focus:border-rose-500'
-                      : 'border-zinc-700 focus:border-zinc-500'
-                  }`}
-                />
-                {feedbackError && (
-                  <p className="text-[11px] text-rose-400 flex items-center space-x-1 pt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>{feedbackError}</span>
+                <div className="relative">
+                  <select
+                    id="detail-status-select"
+                    value={selectedTargetStatus}
+                    disabled={allowedNextStatuses.length === 0}
+                    onChange={(e) => {
+                      setSelectedTargetStatus(e.target.value as EnquiryLifecycleStatus);
+                      setFeedbackError(null);
+                      setErrorMessage(null);
+                    }}
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 transition cursor-pointer appearance-none pr-9 disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {availableStatusOptions.map((target) => {
+                      const cfg = getStatusConfig(target);
+                      const isCurrent = target === currentStatus;
+                      return (
+                        <option key={target} value={target} className="bg-zinc-900 text-zinc-100 py-1">
+                          {cfg.label} {isCurrent ? '(Current)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+                {selectedTargetStatus && (
+                  <p className="text-[11px] text-zinc-400 mt-1.5 flex items-center gap-1.5">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${getStatusConfig(selectedTargetStatus).dotClass}`}
+                    />
+                    <span>{getStatusConfig(selectedTargetStatus).description}</span>
                   </p>
                 )}
               </div>
-            )}
 
-            <div className="space-y-1">
-              <label className="block text-xs font-medium text-zinc-400 flex items-center justify-between">
-                <span>Note</span>
-                <span className="text-[10px] text-zinc-500 font-normal">Optional</span>
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Add internal note..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-600 transition resize-none"
-              />
-            </div>
+              {selectedTargetStatus === 'SCHEDULED' && (
+                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-300 mb-1 flex items-center space-x-1">
+                      <Calendar className="w-3.5 h-3.5 text-purple-400" />
+                      <span>
+                        Session Date & Time <span className="text-red-400">*</span>
+                      </span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={scheduledAt}
+                      onChange={(e) => setScheduledAt(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 focus:outline-none focus:border-zinc-500 transition [color-scheme:dark]"
+                    />
+                  </div>
 
-            {errorMessage && (
-              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center space-x-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
-                <span>{errorMessage}</span>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-300 mb-1 flex items-center justify-between">
+                      <span className="flex items-center space-x-1">
+                        <Video className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Meeting Link</span>
+                      </span>
+                      <span className="text-[10px] text-zinc-500 font-normal">Optional</span>
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://meet.google.com/..."
+                      value={meetLink}
+                      onChange={(e) => setMeetLink(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 transition"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(selectedTargetStatus === 'SELECTED' || selectedTargetStatus === 'REJECTED') && (
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-300 flex items-center space-x-1">
+                    <FileText className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>
+                      Feedback <span className="text-red-400">*</span>
+                    </span>
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder={
+                      selectedTargetStatus === 'SELECTED'
+                        ? 'Enter reason for selection...'
+                        : 'Enter reason for rejection...'
+                    }
+                    value={feedback}
+                    onChange={(e) => {
+                      setFeedback(e.target.value);
+                      if (feedbackError) setFeedbackError(null);
+                    }}
+                    className={`w-full px-3 py-2 bg-zinc-950 border rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none transition resize-none ${
+                      feedbackError
+                        ? 'border-rose-500/60 focus:border-rose-500'
+                        : 'border-zinc-700 focus:border-zinc-500'
+                    }`}
+                  />
+                  {feedbackError && (
+                    <p className="text-[11px] text-rose-400 flex items-center space-x-1 pt-0.5">
+                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>{feedbackError}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-400 flex items-center justify-between">
+                  <span>Note</span>
+                  <span className="text-[10px] text-zinc-500 font-normal">Optional</span>
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Add internal note..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-600 transition resize-none"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={
-                mutation.isPending || !selectedTargetStatus || selectedTargetStatus === currentStatus
-              }
-              className="w-full inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-white text-zinc-950 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
-            >
-              {mutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{mutation.isPending ? 'Updating...' : 'Update Status'}</span>
-            </button>
-          </form>
+              {errorMessage && !pendingPayload && (
+                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center space-x-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCancelEditing}
+                  disabled={mutation.isPending}
+                  className="flex-1 px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={mutation.isPending || !selectedTargetStatus || !hasChanges}
+                  className="flex-1 inline-flex items-center justify-center px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-white text-zinc-950 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+                >
+                  Submit
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
+
+      <ConfirmStatusUpdateModal
+        isOpen={!!pendingPayload}
+        candidateName={submission.name}
+        currentStatus={currentStatus}
+        payload={pendingPayload}
+        isPending={mutation.isPending}
+        errorMessage={errorMessage}
+        onCancel={() => {
+          if (!mutation.isPending) {
+            setPendingPayload(null);
+            setErrorMessage(null);
+          }
+        }}
+        onConfirm={() => {
+          if (pendingPayload) {
+            mutation.mutate(pendingPayload);
+          }
+        }}
+      />
     </div>
   );
 };
