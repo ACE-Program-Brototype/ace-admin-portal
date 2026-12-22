@@ -50,12 +50,10 @@ ace-backend/
     │   ├── authRoutes.js        # POST /api/auth/login, GET /api/auth/me
     │   └── contactRoutes.js     # Public submissions and protected enquiry endpoints
     ├── scripts/
-    │   ├── backfillEnquiryCallStatus.js # Set the default for legacy enquiries
     │   └── seedAdmin.js         # Initial admin user seeder
     ├── services/
     │   └── googleSheetService.js # Background Google Sheets Web App dispatcher
     ├── utils/
-    │   ├── callStatus.js        # Call status values and API labels
     │   └── logger.js            # Structured, colorized logger
     ├── app.js                   # Express application setup (CORS, Helmet, JSON/FormData)
     └── server.js                # Server entry point
@@ -149,7 +147,6 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
   - `limit`: Items per page (default: 20, max: 100)
   - `status`: Filter by sheet sync status (`pending`, `synced`, `failed`)
   - `lifecycleStatus`: Filter by enquiry stage, such as `ENQUIRED`
-  - `callStatus`: Filter by the latest call outcome using a label or database value below. Omit or use `all` to include every outcome.
   - `isBrototypeStudent`: Filter by student status (`yes`, `no`)
   - `search`: Keyword search over name, email, phone, batchNumber
   - `sort`: Sort expression (default: `-createdAt`)
@@ -172,7 +169,6 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
       "batchNumber": "BCE319",
       "counsellorName": "Jane Smith",
       "status": "ENQUIRED",
-      "callStatus": "Not Connect",
       "message": "I would like to inquire about the program.",
       "sheetSyncStatus": "synced",
       "sheetSyncedAt": "2026-10-13T11:22:40.120Z",
@@ -185,84 +181,6 @@ Protected endpoint for authenticated admin. Lists submitted contact forms with p
 
 ### `GET /api/contact/:id`
 Protected endpoint for authenticated admin. Retrieves a single submission by its MongoDB ID. Requires `Authorization: Bearer <token>`.
-
-### `PATCH /api/contact/:id/call-status`
-
-Active admins and super admins can set the latest call outcome at any lifecycle
-stage. Repeating the same selection succeeds. Changing the outcome leaves the
-lifecycle, its history, scheduling and feedback untouched. No call history is kept.
-
-| API response and dropdown value | MongoDB value |
-| --- | --- |
-| `Connect` | `CONNECTED` |
-| `Not Connect` | `NOT_CONNECTED` |
-| `Follow up Required` | `FOLLOW_UP_REQUIRED` |
-
-PATCH and list filters accept either column, ignoring case and surrounding
-whitespace. The list, detail and both status PATCH responses always use the
-dropdown labels. New submissions, imports and seeds default to `Not Connect`.
-Public submissions cannot set this field.
-
-```http
-PATCH /api/contact/6ace147f0c2ef6d122d8a61b/call-status
-Authorization: Bearer <admin_token>
-Content-Type: application/json
-
-{"callStatus":"Follow up Required"}
-```
-
-The server returns HTTP 200 with the updated enquiry in `data`. An abbreviated
-response follows.
-
-```json
-{
-  "success": true,
-  "message": "Call status updated successfully",
-  "data": {
-    "_id": "6ace147f0c2ef6d122d8a61b",
-    "status": "ENQUIRED",
-    "callStatus": "Follow up Required"
-  }
-}
-```
-
-Invalid IDs, invalid outcomes and unsupported call status filters return 400. Missing or
-invalid authentication returns 401, blocked admins receive 403, and a valid
-ID with no matching enquiry returns 404.
-
-To verify the saved outcome, fetch the same enquiry by ID or combine the filter
-with search and pagination. The existing `/api/contact-form` alias also works.
-
-```http
-GET /api/contact?callStatus=Follow%20up%20Required&lifecycleStatus=ENQUIRED
-GET /api/contact?callStatus=NOT_CONNECTED&search=John&page=1&limit=20
-```
-
-**Frontend integration.** The dropdown in PR #14 holds selections in local
-state. Connect its `onCallStatusChange(submission, callStatus)` callback to this
-PATCH endpoint using `submission._id`. Refresh the cached enquiry from the
-response and clear the local override. On failure, restore the saved value and
-show the error.
-
-## Backfill existing enquiries
-
-Deploy the backend first. Until migration, list and detail responses treat
-missing and null values as `Not Connect`, including when filtering.
-
-1. From `backend/`, confirm the target MongoDB host in `MONGODB_URI` and take
-   a backup. The connection always selects the `ace` database.
-2. Run `npm run migrate:call-status -- --dry-run` and verify the host and
-   counts. The preview makes no writes.
-3. Run `npm run migrate:call-status` to fill only missing and null values in
-   `contactsubmissions` with `NOT_CONNECTED`. The script preserves timestamps
-   and existing outcomes. It does not run on server startup.
-4. Confirm `remaining` is zero and review any `invalid` values separately.
-   Running the command again is safe. With no new legacy records it reports
-   zero modifications.
-
-Run `npm test` against an isolated MongoDB instance. The suite seeds an admin
-and removes test fixtures. Changing the database name in the URI alone does
-not isolate this service.
 
 ---
 

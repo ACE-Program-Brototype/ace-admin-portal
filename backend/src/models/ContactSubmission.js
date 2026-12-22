@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import { CALL_STATUSES, DEFAULT_CALL_STATUS } from '../utils/callStatus.js';
 
 export const ENQUIRY_STATUSES = [
   'ENQUIRED',
@@ -149,12 +148,6 @@ const contactSubmissionSchema = new mongoose.Schema(
       default: '',
       maxlength: [2000, 'Message cannot exceed 2000 characters']
     },
-    callStatus: {
-      type: String,
-      enum: CALL_STATUSES,
-      required: true,
-      default: DEFAULT_CALL_STATUS
-    },
     // Lifecycle Status Management
     status: {
       type: String,
@@ -214,7 +207,6 @@ const contactSubmissionSchema = new mongoose.Schema(
 contactSubmissionSchema.index({ email: 1 });
 contactSubmissionSchema.index({ phone: 1 });
 contactSubmissionSchema.index({ status: 1 });
-contactSubmissionSchema.index({ callStatus: 1 });
 contactSubmissionSchema.index({ scheduledAt: 1 });
 contactSubmissionSchema.index({ createdAt: -1 });
 contactSubmissionSchema.index({ isBrototypeStudent: 1 });

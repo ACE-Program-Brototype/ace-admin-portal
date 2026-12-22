@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test tests/callStatus.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

@@ -48,8 +48,6 @@ export interface UpdateAdminPayload {
 
 export type SheetSyncStatus = 'pending' | 'synced' | 'failed';
 
-export type CallStatus = 'Connect' | 'Not Connect' | 'Follow up Required';
-
 export type EnquiryLifecycleStatus =
   | 'ENQUIRED'
   | 'CONNECTED'
@@ -87,7 +85,6 @@ export interface ContactSubmission {
   counsellorName?: string;
   message?: string;
   status: EnquiryLifecycleStatus;
-  callStatus?: CallStatus;
   scheduledAt?: string | null;
   meetLink?: string;
   feedback?: string;
