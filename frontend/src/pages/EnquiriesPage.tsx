@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSubmissions } from '../api/submissions';
-import { ContactSubmission } from '../types';
+import { dateBounds, emptyDates } from '../utils/submissionDates';
+import { ContactSubmission, SubmissionDates } from '../types';
 import { StatsCards } from '../components/StatsCards';
 import { FilterBar } from '../components/FilterBar';
 import { SubmissionsTable } from '../components/SubmissionsTable';
@@ -18,8 +19,8 @@ export const EnquiriesPage: React.FC = () => {
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [studentFilter, setStudentFilter] = useState<string>('all');
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
+  const [dates, setDates] = useState(emptyDates);
+  const { startDate, endDate } = dateBounds(dates);
   const [sort, setSort] = useState<string>('-createdAt');
 
   const [selectedSubmission, setSelectedSubmission] = useState<ContactSubmission | null>(null);
@@ -44,14 +45,10 @@ export const EnquiriesPage: React.FC = () => {
     setPage(1);
   };
 
-  const handleStartDateChange = (val: string) => {
-    setStartDate(val);
-    setPage(1);
-  };
-
-  const handleEndDateChange = (val: string) => {
-    setEndDate(val);
-    setPage(1);
+  const applyDates = (next: SubmissionDates) => {
+    const bounds = dateBounds(next);
+    setDates(next);
+    if (startDate !== bounds.startDate || endDate !== bounds.endDate) setPage(1);
   };
 
   const handleSortChange = (newSort: string) => {
@@ -69,8 +66,7 @@ export const EnquiriesPage: React.FC = () => {
     setDebouncedSearch('');
     setStatusFilter('all');
     setStudentFilter('all');
-    setStartDate('');
-    setEndDate('');
+    setDates(emptyDates);
     setSort('-createdAt');
     setPage(1);
   };
@@ -83,7 +79,11 @@ export const EnquiriesPage: React.FC = () => {
     endDate !== '' ||
     sort !== '-createdAt';
 
-  // Server-side paginated & filtered query
+  const params = {
+    page, limit, status: statusFilter, isBrototypeStudent: studentFilter,
+    startDate, endDate, sort, search: debouncedSearch
+  };
+
   const {
     data,
     isLoading,
@@ -92,30 +92,8 @@ export const EnquiriesPage: React.FC = () => {
     refetch,
     isFetching
   } = useQuery({
-    queryKey: [
-      'submissions',
-      {
-        page,
-        limit,
-        status: statusFilter,
-        isBrototypeStudent: studentFilter,
-        startDate,
-        endDate,
-        sort,
-        search: debouncedSearch
-      }
-    ],
-    queryFn: () =>
-      fetchSubmissions({
-        page,
-        limit,
-        status: statusFilter,
-        isBrototypeStudent: studentFilter,
-        startDate,
-        endDate,
-        sort,
-        search: debouncedSearch
-      }),
+    queryKey: ['submissions', params],
+    queryFn: () => fetchSubmissions(params),
     staleTime: 1000 * 15,
     refetchOnWindowFocus: true
   });
@@ -138,10 +116,8 @@ export const EnquiriesPage: React.FC = () => {
         onStatusFilterChange={handleStatusFilterChange}
         studentFilter={studentFilter}
         onStudentFilterChange={handleStudentFilterChange}
-        startDate={startDate}
-        onStartDateChange={handleStartDateChange}
-        endDate={endDate}
-        onEndDateChange={handleEndDateChange}
+        dates={dates}
+        onApplyDates={applyDates}
         sort={sort}
         onSortChange={handleSortChange}
         onRefresh={refetch}
