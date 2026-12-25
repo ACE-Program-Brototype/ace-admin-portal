@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 export function passwordController(service) {
   function queued(res) {
     res.status(202).json({
@@ -22,7 +24,8 @@ export function passwordController(service) {
       res.status(202).json({ success: true, message: 'Invitation queued.' });
     },
     async forgot(req, res) {
-      await service.requestRecovery(req.body.email, req.ip);
+      // Keep ordinary database latency differences out of public recovery responses.
+      await Promise.all([service.requestRecovery(req.body.email, req.ip), delay(250)]);
       queued(res);
     },
     async change(req, res) {

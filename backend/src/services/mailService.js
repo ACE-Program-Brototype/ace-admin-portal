@@ -7,7 +7,8 @@ export function createMailService(settings, provider) {
   }
 
   function matches(expected, ...values) {
-    return Boolean(expected) && timingSafeEqual(Buffer.from(expected), Buffer.from(digest(...values)));
+    if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) return false;
+    return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(digest(...values), 'hex'));
   }
 
   function enqueue(state, purpose, now) {

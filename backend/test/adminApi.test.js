@@ -80,5 +80,6 @@ test('a second privileged actor cannot remove or toggle the root', async t => {
   const { token } = await request('POST', '/api/auth/login', 200, user);
   const path = '/api/admins/' + root.data.id;
   await request('DELETE', path, 400, undefined, token);
+  await request('PUT', path, 400, { isBlocked: true }, token);
   await request('PATCH', path + '/toggle-block', 400, {}, token);
 });

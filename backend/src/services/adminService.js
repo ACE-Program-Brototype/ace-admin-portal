@@ -58,7 +58,12 @@ export function createAdminService(admins, access, passwords) {
     const { name, email, phone, role, isBlocked } = input;
     validateId(id);
     const edit = requireAccount(await admins.prepareEdit(id));
-    if (isBlocked === true) preventSelf(actor, id, 'block');
+    if (isBlocked === true) {
+      preventSelf(actor, id, 'block');
+      if (access.protectedAccount(edit.account)) {
+        throw new HttpError(400, 'The root system administrator cannot be blocked.');
+      }
+    }
     const changes = {};
     if (name?.trim()) changes.name = name.trim();
     if (email !== undefined && (typeof email !== 'string' || email.trim().toLowerCase() !== edit.account.email)) {
