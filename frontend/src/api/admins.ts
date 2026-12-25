@@ -58,3 +58,6 @@ export const deleteAdmin = async (id: string): Promise<{ success: boolean; messa
   return response.data;
 };
 
+export async function resendInvitation(id: string) {
+  await apiClient.post('/admins/' + id + '/resend-invite');
+}

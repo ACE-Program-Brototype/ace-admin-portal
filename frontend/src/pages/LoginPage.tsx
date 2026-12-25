@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
+import { PasswordForm } from '../components/PasswordForm';
 import axios from 'axios';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { loginAdmin } from '../api/auth';
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
+  const [step, setStep] = useState<'login' | 'forgot' | 'setup'>('login');
+  const [setupGrant, setSetupGrant] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -35,6 +38,12 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true);
     try {
       const response = await loginAdmin({ email, password });
+      if ('nextStep' in response) {
+        setPassword('');
+        setSetupGrant(response.grant);
+        setStep('setup');
+        return;
+      }
       login(response.token, response.data);
       const origin = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
       navigate(origin, { replace: true });
@@ -50,6 +59,11 @@ export const LoginPage: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  if (step !== 'login') {
+    return <PasswordForm mode={step} initialEmail={email} initialGrant={setupGrant}
+      onCancel={() => { setSetupGrant(''); setStep('login'); setError(null); }} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col justify-center items-center px-4 py-12">
@@ -69,6 +83,9 @@ export const LoginPage: React.FC = () => {
 
         {/* Login Box */}
         <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-6 shadow-xl">
+          {location.state?.passwordSaved && (
+            <p role="status" className="mb-4 text-sm text-emerald-300">Password saved. Sign in with your new password.</p>
+          )}
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-start space-x-2">
               <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-rose-400" />
@@ -97,6 +114,10 @@ export const LoginPage: React.FC = () => {
                 <label className="block text-xs font-medium text-zinc-300">
                   Password
                 </label>
+                <button type="button" disabled={isLoading} className="text-xs text-amber-300 hover:underline"
+                  onClick={() => { setPassword(''); setStep('forgot'); }}>
+                  Forgot password?
+                </button>
               </div>
               <div className="relative">
                 <input

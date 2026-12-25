@@ -25,7 +25,8 @@ test('public endpoints, authentication, management and access control', async t 
   assert.equal(data.id, data._id);
   assert.equal(data.password, undefined);
   await asRoot('POST', 'admins', 409, profile);
-  const list = await asRoot('GET', 'admins?status=active&sort=name', 200);
+  assert.equal((await asRoot('GET', 'admins?status=active', 200)).total, 0);
+  const list = await asRoot('GET', 'admins?status=pending&sort=name', 200);
   assert.equal(list.total, 1);
   assert.equal(list.data[0].email, profile.email);
   assert.equal(list.data[0].password, undefined);
@@ -34,6 +35,7 @@ test('public endpoints, authentication, management and access control', async t 
   assert.equal(setup.nextStep, 'SET_PASSWORD');
   assert.equal(setup.token, undefined);
   await request('POST', '/api/auth/password/setup', 200, { grant: setup.grant, newPassword: 'Example!3' });
+  assert.equal((await asRoot('GET', 'admins?status=active', 200)).total, 1);
   const login = await request('POST', '/api/auth/login', 200, { ...profile, password: 'Example!3' });
   await request('GET', '/api/admins', 403, undefined, login.token);
   const self = 'admins/' + root.data.id;
@@ -65,6 +67,7 @@ test('public endpoints, authentication, management and access control', async t 
   await request('POST', '/api/auth/login', 403, { ...profile, password: 'Example!3' });
   await request('GET', '/api/auth/me', 403, undefined, login.token);
   await asRoot('PATCH', path + '/toggle-block', 200, { isBlocked: false });
+  await request('GET', '/api/auth/me', 401, undefined, login.token);
   await asRoot('DELETE', path, 200);
   await asRoot('GET', path, 404);
   await request('GET', '/api/auth/me', 401, undefined, login.token);

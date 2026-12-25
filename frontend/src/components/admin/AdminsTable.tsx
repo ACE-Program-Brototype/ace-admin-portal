@@ -1,3 +1,4 @@
+import { InvitationStatus } from './InvitationStatus';
 import React, { useState, useEffect, useRef } from 'react';
 import { AdminUser } from '../../types';
 import {
@@ -181,6 +182,10 @@ export const AdminsTable: React.FC<AdminsTableProps> = ({
                     <ShieldAlert className="w-3 h-3 text-red-400" />
                     <span>Blocked</span>
                   </span>
+                ) : admin.accountStatus === 'pending' ? (
+                  <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                    Pending setup
+                  </span>
                 ) : (
                   <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
                     <CheckCircle2 className="w-3 h-3 text-emerald-400" />
@@ -277,6 +282,8 @@ export const AdminsTable: React.FC<AdminsTableProps> = ({
                 )}
               </div>
             </div>
+
+            {!isBlocked && admin.accountStatus === 'pending' && <InvitationStatus admin={admin} />}
 
             {/* Card Body: Role, Phone & Joined Date */}
             <div className="space-y-2 text-xs">

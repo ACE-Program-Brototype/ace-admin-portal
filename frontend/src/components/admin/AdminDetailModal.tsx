@@ -124,6 +124,8 @@ export const AdminDetailModal: React.FC<AdminDetailModalProps> = ({
                   <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
                   <span>Blocked</span>
                 </span>
+              ) : admin.accountStatus === 'pending' ? (
+                <span className="text-xs text-amber-300">Pending setup</span>
               ) : (
                 <span className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -231,4 +233,3 @@ export const AdminDetailModal: React.FC<AdminDetailModalProps> = ({
     document.body
   );
 };
-

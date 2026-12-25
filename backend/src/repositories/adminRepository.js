@@ -28,7 +28,10 @@ export const adminRepository = {
   },
   async listManaged({ page, limit, status, search, sort }, root) {
     const filter = { isSuperAdmin: { $ne: true }, email: { $ne: root } };
-    if (status === 'active') filter.isBlocked = { $ne: true };
+    if (status === 'active' || status === 'pending') {
+      filter.isBlocked = { $ne: true };
+      filter.accountStatus = status === 'active' ? { $ne: 'pending' } : 'pending';
+    }
     if (status === 'blocked') filter.isBlocked = true;
     if (search) {
       const pattern = new RegExp(search, 'i');

@@ -94,6 +94,8 @@ export const AdminsPage: React.FC = () => {
         status: statusFilter,
         sort
       }),
+    refetchInterval: query => query.state.data?.data.some(admin =>
+      admin.invitationStatus === 'queued' || admin.invitationStatus === 'sending') ? 4000 : false,
     staleTime: 1000 * 20,
     refetchOnWindowFocus: true
   });
@@ -174,14 +176,12 @@ export const AdminsPage: React.FC = () => {
         onLimitChange={handleLimitChange}
       />
 
-      {/* Add Admin Modal (with Password & Confirm Password) */}
       <AddAdminModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSuccess={() => refetch()}
       />
 
-      {/* Edit Admin Modal (with optional Password & Confirm Password update) */}
       <EditAdminModal
         admin={adminToEdit}
         onClose={() => setAdminToEdit(null)}
