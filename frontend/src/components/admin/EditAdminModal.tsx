@@ -8,18 +8,12 @@ import {
   X,
   User,
   Mail,
-  Lock,
   Phone,
   Briefcase,
   Edit3,
-  Eye,
-  EyeOff,
   Loader2,
-  AlertCircle,
-  KeyRound,
-  Check
+  AlertCircle
 } from 'lucide-react';
-import { validatePassword, getPasswordCriteria } from '../../utils/passwordValidation';
 
 interface EditAdminModalProps {
   admin: AdminUser | null;
@@ -35,30 +29,16 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
   const queryClient = useQueryClient();
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState('');
-
-  // Password update toggle
-  const [changePassword, setChangePassword] = useState(false);
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (admin) {
       setName(admin.name || '');
-      setEmail(admin.email || '');
       setPhone(admin.phone || '');
       setRole(admin.role || '');
-      setChangePassword(false);
-      setPassword('');
-      setConfirmPassword('');
-      setShowPassword(false);
-      setShowConfirmPassword(false);
       setErrorMessage(null);
     }
   }, [admin]);
@@ -91,8 +71,6 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
     }
   });
 
-  const passwordCriteria = getPasswordCriteria(password);
-
   if (!admin) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -100,18 +78,11 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
     setErrorMessage(null);
 
     const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
     const trimmedPhone = phone.trim();
     const trimmedRole = role.trim();
 
     if (!trimmedName || trimmedName.length < 2) {
       setErrorMessage('Full name is required (at least 2 characters).');
-      return;
-    }
-
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
-      setErrorMessage('Please provide a valid email address.');
       return;
     }
 
@@ -127,23 +98,9 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
 
     const payload: UpdateAdminPayload = {
       name: trimmedName,
-      email: trimmedEmail,
       phone: trimmedPhone.replace(/\D/g, ''),
       role: trimmedRole
     };
-
-    if (changePassword) {
-      const pwdValidation = validatePassword(password);
-      if (!pwdValidation.isValid) {
-        setErrorMessage(pwdValidation.message || 'New password does not meet the required criteria.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setErrorMessage('New passwords do not match. Please verify your confirmation password.');
-        return;
-      }
-      payload.password = password;
-    }
 
     mutation.mutate(payload);
   };
@@ -162,7 +119,7 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">Edit Administrator</h2>
-              <p className="text-[11px] text-zinc-400">Update account credentials and organizational role</p>
+              <p className="text-[11px] text-zinc-400">Update profile and organizational role</p>
             </div>
           </div>
           <button
@@ -203,15 +160,14 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
           {/* Email Address */}
           <div>
             <label className="block text-zinc-300 font-medium mb-1.5">
-              Email Address <span className="text-rose-400">*</span>
+              Registered email (read-only)
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                readOnly
+                value={admin.email}
                 className="w-full pl-9 pr-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-600 focus:ring-1 focus:ring-zinc-600 transition"
               />
             </div>
@@ -252,96 +208,6 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
             </div>
           </div>
 
-          {/* Password Reset Toggle */}
-          <div className="pt-2 border-t border-zinc-800/80">
-            <label className="flex items-center space-x-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={changePassword}
-                onChange={(e) => setChangePassword(e.target.checked)}
-                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
-              />
-              <span className="text-xs font-medium text-zinc-200 flex items-center space-x-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Reset Administrator Password</span>
-              </span>
-            </label>
-
-            {changePassword && (
-              <div className="mt-3 p-3 bg-zinc-950/60 border border-zinc-800 rounded-xl space-y-3 animate-in fade-in duration-100">
-                {/* New Password */}
-                <div>
-                  <label className="block text-zinc-300 font-medium mb-1">
-                    New Password <span className="text-rose-400">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="At least 8 characters"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full pl-9 pr-9 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-600 transition"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-
-                  {/* Password Requirements Checklist */}
-                  {password.length > 0 && (
-                    <div className="mt-2 p-2 bg-zinc-950/80 border border-zinc-800/80 rounded-lg space-y-1">
-                      <div className="text-[10px] uppercase tracking-wider font-semibold text-zinc-400">
-                        Password Requirements
-                      </div>
-                      <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                        {passwordCriteria.map((c) => (
-                          <div
-                            key={c.id}
-                            className={`flex items-center space-x-1.5 text-[11px] transition-colors ${
-                              c.met ? 'text-emerald-400 font-medium' : 'text-zinc-500'
-                            }`}
-                          >
-                            <Check className={`w-3 h-3 flex-shrink-0 ${c.met ? 'text-emerald-400' : 'text-zinc-600'}`} />
-                            <span className="truncate">{c.label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Confirm New Password */}
-                <div>
-                  <label className="block text-zinc-300 font-medium mb-1">
-                    Confirm New Password <span className="text-rose-400">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      placeholder="Re-enter new password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full pl-9 pr-9 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-600 transition"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Action Buttons */}
           <div className="pt-2 flex items-center justify-end space-x-2.5">
             <button
@@ -367,4 +233,3 @@ export const EditAdminModal: React.FC<EditAdminModalProps> = ({
     document.body
   );
 };
-

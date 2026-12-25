@@ -1,3 +1,10 @@
+import { mailSettings } from './config/mail.js';
+import { createBrevoProvider } from './providers/brevoProvider.js';
+import { credentialRepository } from './repositories/credentialRepository.js';
+import { createMailService } from './services/mailService.js';
+import { createPasswordService } from './services/passwordService.js';
+import { createMailWorker } from './workers/mailWorker.js';
+import { passwordController } from './controllers/passwordController.js';
 import { authSettings } from './config/env.js';
 import { adminController } from './controllers/adminController.js';
 import { authController } from './controllers/authController.js';
@@ -22,10 +29,16 @@ export function dependencies(env, overrides = {}) {
     admins = adminRepository, students = studentRepository, contacts = contactRepository,
     photos = createPhotos(env), tokens = tokenProvider(settings), clock
   } = overrides;
-  const auth = createAuthService(admins, tokens, access);
+  const config = mailSettings(env);
+  const mail = createMailService(config, overrides.mailProvider ?? createBrevoProvider(config));
+  const credentials = overrides.credentials ?? credentialRepository;
+  const passwords = createPasswordService(credentials, mail, config, overrides.now);
+  const auth = createAuthService(admins, tokens, access, passwords);
   return {
     auth: authController(auth),
-    admins: adminController(createAdminService(admins, access)),
+    passwords: passwordController(passwords),
+    mailWorker: createMailWorker(credentials, mail, config, overrides.now),
+    admins: adminController(createAdminService(admins, access, passwords)),
     contacts: contactController(createContactService(contacts, clock)),
     students: studentController(createStudentService(students, photos)),
     guards: authMiddleware(auth, access)

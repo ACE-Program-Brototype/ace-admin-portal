@@ -7,7 +7,7 @@ import { TodaysMeetings } from '../components/TodaysMeetings';
 import { TopDomainsChart } from '../components/TopDomainsChart';
 import { SubmissionsTable } from '../components/SubmissionsTable';
 import { Inbox, ArrowRight } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 
 export const DashboardOverviewPage: React.FC = () => {
   const { user } = useAuth();
@@ -139,4 +139,3 @@ export const DashboardOverviewPage: React.FC = () => {
     </div>
   );
 };
-

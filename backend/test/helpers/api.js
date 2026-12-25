@@ -24,7 +24,21 @@ export async function api(t, providers) {
   const credentials = { email: randomUUID() + '@example.test', password: randomUUID() };
   const env = { ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
   const { createApp } = await import('../../src/app.js');
-  const app = createApp({ env, logRequests: false, providers });
+  const messages = [];
+  const mailProvider = {
+    async sendEmail(message) {
+      messages.push(message);
+      return { status: 'accepted', messageId: randomUUID() };
+    }
+  };
+  const app = createApp({ env, logRequests: false, providers: { mailProvider, ...providers } });
+  const worker = app.locals.mailWorker;
+  const deliver = async () => {
+    const count = messages.length;
+    assert.ok(await worker.runOnce());
+    assert.equal(messages.length, count + 1);
+    return messages.at(-1).textContent.match(/(?:Temporary password|Verification code): (\S+)/)?.[1];
+  };
   let server;
   await localDatabase(t, () => server?.listening && new Promise(resolve => server.close(resolve)));
   await Admin.create({ ...credentials, isSuperAdmin: true });
@@ -48,5 +62,5 @@ export async function api(t, providers) {
 
   const root = await request('POST', '/api/auth/login', 200, credentials);
   const asRoot = (method, path, status, body) => request(method, '/api/' + path, status, body, root.token);
-  return { request, asRoot, root, credentials };
+  return { request, asRoot, root, credentials, worker, messages, deliver, origin };
 }

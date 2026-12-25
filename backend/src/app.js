@@ -24,7 +24,13 @@ export function createApp({ env = process.env, logRequests = true, providers } =
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.get('/', (req, res) => res.json({ message: 'Welcome to Ace Community API', docs: '/api/health' }));
-  app.use('/api', apiRoutes(dependencies(env, providers)));
+  const handlers = dependencies(env, providers);
+  app.locals.mailWorker = handlers.mailWorker;
+  app.use('/api/auth', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api', apiRoutes(handlers));
   app.use(notFound);
   app.use(errorHandler);
   return app;

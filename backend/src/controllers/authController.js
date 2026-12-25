@@ -1,10 +1,13 @@
 export function authController(auth) {
   return {
     async login(req, res) {
-      res.json({ success: true, message: 'Login successful', ...await auth.login(req.body) });
+      const result = await auth.login(req.body, req.ip);
+      res.set('Cache-Control', 'no-store');
+      res.json({ success: true, message: result.nextStep ? 'Password setup required' : 'Login successful', ...result });
     },
     async getMe(req, res) {
-      res.json({ success: true, data: await auth.getProfile(req.user.id) });
+      const profile = await auth.getProfile(req.user.id);
+      res.json({ success: true, data: profile });
     }
   };
 }

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminLayout } from './components/AdminLayout';
+import { PasswordForm } from './components/PasswordForm';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardOverviewPage } from './pages/DashboardOverviewPage';
 import { EnquiriesPage } from './pages/EnquiriesPage';
@@ -38,6 +39,7 @@ export const App: React.FC = () => {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardOverviewPage />} />
               <Route path="/enquiries" element={<EnquiriesPage />} />
+              <Route path="/change-password" element={<PasswordForm mode="change" />} />
               <Route path="/students" element={<StudentsPage />} />
               <Route path="/enquiries/:id" element={<EnquiryDetailPage />} />
               <Route

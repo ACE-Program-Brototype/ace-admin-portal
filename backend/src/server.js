@@ -14,6 +14,7 @@ export async function startServer(settings, {
     await connect(settings.database);
     server = app.listen(settings.port);
     await once(server, 'listening');
+    app.locals?.mailWorker?.start();
   } catch (error) {
     await disconnect();
     throw error;
@@ -25,6 +26,7 @@ export async function startServer(settings, {
     try {
       await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     } finally {
+      await app.locals?.mailWorker?.stop();
       await disconnect();
     }
   }

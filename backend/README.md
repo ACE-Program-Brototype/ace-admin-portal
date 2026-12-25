@@ -9,6 +9,7 @@ Use Node.js 22.13+ or a newer supported release, npm and MongoDB. In the backend
 - CLIENT_URL and ALLOWED_ORIGINS both accept a comma-separated list. Requests without an Origin header are accepted. Browser preflight returns 200 for allowed origins.
 - Configure CLOUDINARY_URL or CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET on the server. CLOUDINARY_URL takes precedence. Set CLOUDINARY_ASSET_FOLDER to the existing destination before enabling uploads. Without a folder the provider chooses its default. Text-only edits need no Cloudinary settings.
 - Automatic Sheets appends remain disabled. An explicit sync uses GOOGLE_SHEET_WEB_APP_URL. VITE_CONTACT_FORM_WEB_APP_URL is a temporary server-side compatibility fallback. Provision the new setting before removing the old one. CSV imports use GOOGLE_SHEET_CSV_URL with a local fallback at `src/scripts/sheet_data.csv`. Use HTTPS endpoints.
+- Admin invitations and password recovery default to local simulation. Production requires live mail. Follow the [Brevo setup and test guide](../docs/brevo-admin-mail.md) before deploying.
 
 ## Request flow
 
@@ -19,10 +20,14 @@ Use Node.js 22.13+ or a newer supported release, npm and MongoDB. In the backend
 | Method and path | Access | Behavior |
 |---|---|---|
 | GET / and GET /api/health | Public | Welcome and process health |
-| POST /api/auth/login | Public | Email and password return a token and profile |
+| POST /api/auth/login | Public | Active admins get a token and profile. A temporary password only authorizes setup |
+| POST /api/auth/password/setup | Setup grant | Set the initial password |
+| POST /api/auth/password/forgot/{request,verify,complete} | Public | Request a code, verify it and redeem the reset grant |
+| POST /api/auth/password/change/{request,verify,complete} | Admin | Confirm the current password, verify a code and redeem the change grant |
 | GET /api/auth/me | Admin | Current account profile |
-| GET and POST /api/admins | Super admin | Search managed accounts or create one |
-| GET, PUT and DELETE /api/admins/:id | Super admin | Read, edit or remove an administrator |
+| GET and POST /api/admins | Super admin | Search managed accounts or invite one without providing a password |
+| POST /api/admins/:id/resend-invite | Super admin | Replace a pending invitation |
+| GET, PUT and DELETE /api/admins/:id | Super admin | Read, edit or remove an administrator. Email and password edits are disabled here |
 | PATCH /api/admins/:id/toggle-block | Super admin | Toggle or explicitly set isBlocked |
 | POST /api/contact | Public | JSON or multipart. Returns 201 for a new submission or 200 with duplicate set to true |
 | GET /api/contact and GET /api/contact/:id | Admin | Paginated submissions, filtered statistics and detail |

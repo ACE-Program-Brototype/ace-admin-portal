@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/auth';
 import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
@@ -32,8 +32,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (requiredRole === 'superadmin') {
     const isSuper =
       user?.isSuperAdmin === true ||
-      user?.role === 'superadmin' ||
-      user?.email === 'admin@ace.com';
+      user?.role === 'superadmin';
     if (!isSuper) {
       return <Navigate to="/dashboard" replace />;
     }
@@ -41,4 +40,3 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   return <>{children}</>;
 };
-

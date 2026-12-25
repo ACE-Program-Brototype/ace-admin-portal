@@ -40,13 +40,18 @@ const adminSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    accountStatus: { type: String, enum: ['active', 'pending'], default: 'active' },
+    sessionVersion: { type: Number, default: 0, select: false },
+    invitationStatus: { type: String, enum: ['queued', 'sending', 'accepted', 'failed', 'unknown', 'simulated'] },
+    // Embed bounded mail intents and verification state so credential changes and enqueue are atomic.
+    security: { type: mongoose.Schema.Types.Mixed, select: false },
     isBlocked: {
       type: Boolean,
       default: false
     }
   },
   {
-    timestamps: true
+    timestamps: true, optimisticConcurrency: true
   }
 );
 
@@ -55,6 +60,8 @@ adminSchema.index({ isSuperAdmin: 1 });
 adminSchema.index({ isBlocked: 1 });
 adminSchema.index({ role: 1 });
 adminSchema.index({ createdAt: -1 });
+
+adminSchema.index({ 'security.jobs.nextAt': 1 }, { sparse: true });
 
 // All writers provide plaintext only when changing a password. Other saves preserve the stored hash.
 adminSchema.pre('save', async function () {
