@@ -12,6 +12,7 @@
     "seed:admin": "node src/scripts/seedAdmin.js",
     "sync:test-db": "node src/scripts/cloneToTestDb.js",
     "import:sheet": "node src/scripts/importFromGoogleSheet.js",
+    "mail:check": "node src/scripts/checkMail.js",
     "test:students": "node --test test/studentApi.test.js",
     "test": "node --test test/*.test.js"
   },

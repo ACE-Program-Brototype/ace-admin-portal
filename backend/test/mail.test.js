@@ -1,3 +1,4 @@
+import { checkMail } from '../src/scripts/checkMail.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -76,4 +77,24 @@ test('concurrent workers claim once, back off on rejection and never replay an a
   assert.equal(await worker.runOnce(), false);
   assert.equal(calls, 2);
   assert.equal((await asRoot('GET', 'admins/' + data.id, 200)).data.invitationStatus, 'unknown');
+});
+
+test('diagnostic sends live only with explicit opt-in and one named test recipient', async () => {
+  const live = { ...env, MAIL_MODE: 'live', MAIL_ALLOWED_RECIPIENTS: account.email };
+  let calls = 0;
+  const fake = async (url, options) => {
+    calls++;
+    const payload = JSON.parse(options.body);
+    if (calls === 1) assert.equal(payload.headers['X-Sib-Sandbox'], 'drop');
+    else assert.equal(payload.to[0].email, account.email);
+    return Response.json({ messageId: 'abc' }, { status: 201 });
+  };
+  await assert.rejects(checkMail(live, [], fake), /--send/);
+  await assert.rejects(checkMail({ ...live, MAIL_ALLOWED_RECIPIENTS: '*' }, ['--send'], fake), /exactly one/);
+  await assert.rejects(checkMail(env, ['--send'], fake), /only in live/);
+  assert.match(await checkMail({}, [], fake), /Mock/);
+  assert.equal(calls, 0);
+  assert.match(await checkMail(env, [], fake), /sandbox/);
+  assert.match(await checkMail(live, ['--send'], fake), /accepted/);
+  assert.equal(calls, 2);
 });
