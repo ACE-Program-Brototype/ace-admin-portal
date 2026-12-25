@@ -1,0 +1,35 @@
+export function passwordController(service) {
+  function queued(res) {
+    res.status(202).json({
+      success: true, message: 'If eligible, a code will be sent to the registered email.',
+      cooldown: service.cooldown, digits: service.digits
+    });
+  }
+
+  const verify = purpose => async (req, res) => {
+    const proof = await service.verify(purpose, req.body, req.user, req.ip);
+    res.json({ success: true, ...proof });
+  };
+
+  const complete = purpose => async (req, res) => {
+    await service.complete(purpose, req.body, req.user);
+    res.json({ success: true, message: 'Password saved. Please sign in again.' });
+  };
+
+  return {
+    async resend(req, res) {
+      await service.resend(req.params.id, req.ip);
+      res.status(202).json({ success: true, message: 'Invitation queued.' });
+    },
+    async forgot(req, res) {
+      await service.requestRecovery(req.body.email, req.ip);
+      queued(res);
+    },
+    async change(req, res) {
+      await service.requestChange(req.user, req.body.currentPassword, req.ip);
+      queued(res);
+    },
+    verifyForgot: verify('forgot'), verifyChange: verify('change'),
+    completeForgot: complete('forgot'), completeChange: complete('change'), setup: complete('invite')
+  };
+}

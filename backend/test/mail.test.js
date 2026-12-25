@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { mailSettings } from '../src/config/mail.js';
+import { createBrevoProvider } from '../src/providers/brevoProvider.js';
+import { renderAdminMail } from '../src/templates/adminMail.js';
+import { api } from './helpers/api.js';
+
+const env = {
+  MAIL_MODE: 'sandbox', BREVO_API_KEY: 'fixture', MAIL_FROM_NAME: 'Team',
+  MAIL_FROM_EMAIL: 'sender@example.test', MAIL_REPLY_TO: 'support@example.test',
+  ADMIN_PORTAL_URL: 'https://portal.example.test', OTP_SECRET: randomBytes(32).toString('hex')
+};
+const account = { name: '<Example>', email: 'recipient@example.test' };
+
+test('mock never sends, sandbox sets the Brevo message header, live honors its allowlist', async () => {
+  const settings = mailSettings(env);
+  const mail = renderAdminMail(settings, account, 'invite', 'test-value');
+  assert.match(mail.htmlContent, /&lt;Example&gt;/);
+  assert.doesNotMatch(mail.subject, /test-value/);
+  assert.match(mail.textContent, /portal.example.test\/login/);
+  const calls = [];
+  const fake = async (url, options) => {
+    calls.push({ url, headers: options.headers, body: JSON.parse(options.body) });
+    return Response.json({ messageId: 'abc' }, { status: 201 });
+  };
+  await createBrevoProvider(mailSettings({}), fake).sendEmail(mail);
+  assert.equal(calls.length, 0);
+  const result = await createBrevoProvider(settings, fake).sendEmail(mail);
+  assert.equal(result.status, 'simulated');
+  assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(calls[0].headers['api-key'], 'fixture');
+  assert.deepEqual(calls[0].body.headers, { 'X-Sib-Sandbox': 'drop' });
+  assert.equal(calls[0].body.replyTo.email, env.MAIL_REPLY_TO);
+  assert.equal(calls[0].body.sender.email, env.MAIL_FROM_EMAIL);
+  assert.deepEqual(calls[0].body.to, [{ email: account.email }]);
+  const live = mailSettings({ ...env, MAIL_MODE: 'live', MAIL_ALLOWED_RECIPIENTS: account.email });
+  const provider = createBrevoProvider(live, fake);
+  assert.equal((await provider.sendEmail({ ...mail, email: 'other@example.test' })).status, 'failed');
+  assert.equal((await provider.sendEmail(mail)).status, 'accepted');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].body.headers, undefined);
+  assert.throws(() => mailSettings({ ...env, MAIL_MODE: 'live' }), /ALLOWED/);
+  assert.throws(() => mailSettings({ ...env, BREVO_API_KEY: '' }), /API_KEY/);
+  assert.throws(() => mailSettings({ ...env, JWT_SECRET: env.OTP_SECRET }), /OTP_SECRET/);
+});
+
+test('provider never returns raw response or exception details', async () => {
+  const settings = mailSettings(env);
+  const mail = renderAdminMail(settings, account, 'change', '000001');
+  assert.match(mail.textContent, /000001/);
+  for (const [status, expected] of [[401, 'failed'], [429, 'retry'], [503, 'unknown']]) {
+    const service = createBrevoProvider(settings, async () => new Response('private', { status }));
+    const result = await service.sendEmail(mail);
+    assert.equal(result.status, expected);
+    assert.ok(!JSON.stringify(result).includes('private'));
+  }
+  const service = createBrevoProvider(settings, async () => { throw new Error('timeout'); });
+  assert.deepEqual(await service.sendEmail(mail), { status: 'unknown' });
+});
+
+test('concurrent workers claim once, back off on rejection and never replay an ambiguous result', async t => {
+  let time = Date.now();
+  let calls = 0;
+  const mailProvider = { async sendEmail() {
+    return { status: ++calls === 1 ? 'retry' : 'unknown' };
+  } };
+  const { asRoot, worker } = await api(t, { mailProvider, now: () => time });
+  const { data } = await asRoot('POST', 'admins', 201, account);
+  await Promise.all([worker.runOnce(), worker.runOnce()]);
+  assert.equal(calls, 1);
+  assert.equal(await worker.runOnce(), false);
+  time += 5000;
+  await worker.runOnce();
+  time += 300000;
+  assert.equal(await worker.runOnce(), false);
+  assert.equal(calls, 2);
+  assert.equal((await asRoot('GET', 'admins/' + data.id, 200)).data.invitationStatus, 'unknown');
+});

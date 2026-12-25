@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { api } from './helpers/api.js';
 
 test('public endpoints, authentication, management and access control', async t => {
-  const { request, asRoot, root, credentials } = await api(t);
+  const { request, asRoot, root, credentials, deliver } = await api(t);
   assert.deepEqual(await request('GET', '/', 200), {
     message: 'Welcome to Ace Community API', docs: '/api/health'
   });
@@ -17,7 +17,7 @@ test('public endpoints, authentication, management and access control', async t 
   assert.deepEqual((await asRoot('GET', 'auth/me', 200)).data, root.data);
   assert.equal(root.data.isSuperAdmin, true);
   assert.equal(root.data.password, undefined);
-  const profile = { name: 'Test Admin', email: 'standard@example.org', phone: '123', role: 'Lead', password: 'Example!3' };
+  const profile = { name: 'Test Admin', email: 'standard@example.org', phone: '123', role: 'Lead' };
   for (const password of ['', 'A2!tiny', 'Test word!2', 'PASSWORD!2', 'password!2', 'Password!', 'Password2']) {
     await asRoot('POST', 'admins', 400, { ...profile, password });
   }
@@ -29,7 +29,12 @@ test('public endpoints, authentication, management and access control', async t 
   assert.equal(list.total, 1);
   assert.equal(list.data[0].email, profile.email);
   assert.equal(list.data[0].password, undefined);
-  const login = await request('POST', '/api/auth/login', 200, profile);
+  const password = await deliver();
+  const setup = await request('POST', '/api/auth/login', 200, { ...profile, password });
+  assert.equal(setup.nextStep, 'SET_PASSWORD');
+  assert.equal(setup.token, undefined);
+  await request('POST', '/api/auth/password/setup', 200, { grant: setup.grant, newPassword: 'Example!3' });
+  const login = await request('POST', '/api/auth/login', 200, { ...profile, password: 'Example!3' });
   await request('GET', '/api/admins', 403, undefined, login.token);
   const self = 'admins/' + root.data.id;
   await asRoot('PATCH', self + '/toggle-block', 400, {});
@@ -40,24 +45,24 @@ test('public endpoints, authentication, management and access control', async t 
   assert.equal(details.data.phone, '123');
   assert.equal(details.data.password, undefined);
   await asRoot('GET', 'admins/invalid', 400);
-  await asRoot('PUT', path, 409, { email: credentials.email });
+  await asRoot('PUT', path, 400, { email: credentials.email });
   const readHash = async () => (await Admin.findById(data.id).select('+password')).password;
   const previous = await readHash();
-  await asRoot('PUT', path, 200, { role: 'Peer', email: 'new@example.org' });
+  await asRoot('PUT', path, 200, { role: 'Peer' });
   assert.equal(await readHash(), previous);
   await asRoot('PUT', path, 200, { email: profile.email });
-  const updated = { password: 'Updated!42', phone: '', name: 'Changed' };
+  await asRoot('PUT', path, 400, { password: 'Updated!42' });
+  const updated = { phone: '', name: 'Changed' };
   const edit = await asRoot('PUT', path, 200, updated);
   assert.equal(edit.data.phone, '');
   assert.equal(edit.data.name, 'Changed');
-  await request('POST', '/api/auth/login', 401, profile);
-  await request('POST', '/api/auth/login', 200, { ...profile, ...updated });
+  await request('POST', '/api/auth/login', 200, { ...profile, password: 'Example!3' });
   const blocked = await asRoot('PATCH', path + '/toggle-block', 200, {});
   assert.equal(blocked.data.isBlocked, true);
   const filtered = await asRoot('GET', 'admins?status=blocked&search=Peer&sort=unknown', 200);
   assert.equal(filtered.total, 1);
   assert.equal(filtered.data[0].password, undefined);
-  await request('POST', '/api/auth/login', 403, { ...profile, ...updated });
+  await request('POST', '/api/auth/login', 403, { ...profile, password: 'Example!3' });
   await request('GET', '/api/auth/me', 403, undefined, login.token);
   await asRoot('PATCH', path + '/toggle-block', 200, { isBlocked: false });
   await asRoot('DELETE', path, 200);

@@ -11,7 +11,8 @@ export function adminController(service) {
       const admin = await service.createAdmin(req.body);
       res.status(201).json({
         success: true, message: 'Administrator created successfully',
-        data: { ...summary(admin), isSuperAdmin: false, createdAt: admin.createdAt }
+        data: { ...summary(admin), accountStatus: admin.accountStatus, invitationStatus: admin.invitationStatus,
+          isSuperAdmin: false, createdAt: admin.createdAt }
       });
     },
     async getAdminById(req, res) {
