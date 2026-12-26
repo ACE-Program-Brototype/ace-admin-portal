@@ -20,8 +20,16 @@ export function receiveProjectImages(req, res, next) {
     if (error) {
       return res.status(400).json({ success: false, message: 'Invalid project form data.' });
     }
-    if (!Object.values(req.files ?? {}).flat().every(matchesImage)) {
-      return res.status(400).json({ success: false, message: 'Project images must be JPEG, PNG or WebP files.' });
+    for (const image of Object.values(req.files ?? {}).flat()) {
+      if (
+        image.mimetype === 'image/jpg' ||
+        (image.mimetype === 'application/octet-stream' && /\.jpe?g$/i.test(image.originalname))
+      ) {
+        image.mimetype = 'image/jpeg';
+      }
+      if (!matchesImage(image)) {
+        return res.status(400).json({ success: false, message: 'Project images must be JPEG, PNG or WebP files.' });
+      }
     }
     next();
   });

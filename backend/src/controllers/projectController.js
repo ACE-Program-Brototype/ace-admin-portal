@@ -14,28 +14,30 @@ export async function createProject(req, res, next) {
     });
   }
 
+  if (!req.files?.coverImage?.length) {
+    return res.status(400).json({
+      success: false,
+      message: 'A cover picture is required. Upload it as coverImage.'
+    });
+  }
+
   const project = new Project({ ...input.data, studentId: req.student.id });
   let uploaded;
 
   try {
     await project.validate();
-    if (Object.keys(req.files ?? {}).length) {
-      if (!hasCloudinaryConfig()) {
-        return res.status(503).json({ success: false, message: 'Project image uploads are not configured yet.' });
-      }
-      try {
-        uploaded = await uploadProjectImages(req.files);
-      } catch {
-        return res.status(502).json({ success: false, message: 'Project image upload failed. Please try again.' });
-      }
-      if (uploaded.coverImage) {
-        project.coverImageUrl = uploaded.coverImage.url;
-        project.coverImagePublicId = uploaded.coverImage.publicId;
-      }
-      if (uploaded.screenshots.length) {
-        project.screenshots = [...(project.screenshots ?? []), ...uploaded.screenshots];
-      }
+    if (!hasCloudinaryConfig()) {
+      return res.status(503).json({ success: false, message: 'Project image uploads are not configured yet.' });
     }
+    try {
+      uploaded = await uploadProjectImages(req.files);
+    } catch {
+      return res.status(502).json({ success: false, message: 'Project image upload failed. Please try again.' });
+    }
+
+    project.coverImageUrl = uploaded.coverImage.url;
+    project.coverImagePublicId = uploaded.coverImage.publicId;
+    project.screenshots = uploaded.screenshots;
 
     await project.save();
   } catch (error) {
