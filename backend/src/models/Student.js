@@ -18,7 +18,8 @@ const studentSchema = new mongoose.Schema({
   github: { type: String, trim: true, validate: isWebUrl },
   linkedin: { type: String, trim: true, validate: isWebUrl },
   photoUrl: { type: String, trim: true, validate: isWebUrl },
-  photoPublicId: { type: String, trim: true }
+  photoPublicId: { type: String, trim: true },
+  password: { type: String, minlength: 6, select: false }
 }, { timestamps: true, collection: 'students', toJSON: { virtuals: true } });
 
 studentSchema.virtual('isIncomplete').get(function () {
