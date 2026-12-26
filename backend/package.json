@@ -10,6 +10,7 @@
     "seed": "node src/scripts/seedDatabase.js",
     "seed:clean": "node src/scripts/seedDatabase.js --clean",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "student:token": "node src/scripts/generateStudentToken.js",
     "sync:test-db": "node src/scripts/cloneToTestDb.js",
     "import:sheet": "node src/scripts/importFromGoogleSheet.js",
     "test:students": "node --test test/studentApi.test.js",
