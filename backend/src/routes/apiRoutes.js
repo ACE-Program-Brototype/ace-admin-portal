@@ -3,8 +3,12 @@ import contactRoutes from './contactRoutes.js';
 import authRoutes from './authRoutes.js';
 import adminRoutes from './adminRoutes.js';
 import { protectAdmin } from '../middleware/authMiddleware.js';
+import { protectStudent } from '../middleware/studentAuthMiddleware.js';
 import { receiveStudentPhoto } from '../middleware/studentPhoto.js';
+import { validate } from '../middleware/validate.js';
 import { listStudents, saveStudent } from '../controllers/studentController.js';
+import { getStudentProfile, updateStudentProfile } from '../controllers/studentProfileController.js';
+import { updateStudentProfileSchema } from '../validations/studentProfileValidation.js';
 
 const router = Router();
 
@@ -22,6 +26,15 @@ router.use('/auth', authRoutes);
 
 // Admin management routes (Super Admin only: GET /api/admins, POST /api/admins, etc.)
 router.use('/admins', adminRoutes);
+
+router.get('/students/profile', protectStudent, getStudentProfile);
+router.patch(
+  '/students/profile',
+  protectStudent,
+  receiveStudentPhoto,
+  validate(updateStudentProfileSchema),
+  updateStudentProfile
+);
 
 router.get('/students', protectAdmin, listStudents);
 router.post('/students', protectAdmin, receiveStudentPhoto, saveStudent);
