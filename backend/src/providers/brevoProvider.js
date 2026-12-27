@@ -1,5 +1,15 @@
 const endpoint = 'https://api.brevo.com/v3/smtp/email';
 
+// Translate rejections into fixed categories. Provider text can contain IPs and account details.
+async function rejection(response) {
+  if (response.status === 401) {
+    const body = await response.json().catch(() => null);
+    const blocked = typeof body?.message === 'string' && /unrecogni[sz]ed IP address/i.test(body.message);
+    return blocked ? 'ip_blocked' : 'unauthorized';
+  }
+  return response.status === 403 ? 'forbidden' : 'rejected';
+}
+
 export function createBrevoProvider(settings, request = fetch) {
   const { mode, apiKey, sender, replyTo, timeout, allowed } = settings;
 
@@ -25,7 +35,7 @@ export function createBrevoProvider(settings, request = fetch) {
         return { status: 'retry', delayMs: Number.isFinite(seconds) ? seconds * 1000 : 0 };
       }
       if (response.status >= 500 || response.status === 408) return { status: 'unknown' };
-      return { status: 'failed' };
+      return { status: 'failed', reason: await rejection(response) };
     } catch {
       // The provider may have accepted the request before the timeout.
       return { status: 'unknown' };

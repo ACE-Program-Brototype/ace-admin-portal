@@ -57,7 +57,8 @@ export function createMailWorker(repository, mail, settings, now = Date.now) {
     if (!await account.commit()) return true;
     const result = await mail.send(account, job, value);
     await settle(account.id, job.id, result);
-    if (['failed', 'unknown'].includes(result.status)) logger.warn('Admin mail delivery requires attention');
+    if (result.reason === 'ip_blocked') logger.warn('Mail provider blocked the server IP');
+    else if (['failed', 'unknown'].includes(result.status)) logger.warn('Admin mail delivery requires attention');
     return true;
   }
 

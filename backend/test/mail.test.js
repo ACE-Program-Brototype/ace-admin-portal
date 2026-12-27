@@ -77,6 +77,27 @@ test('provider never returns raw response or exception details', async () => {
   assert.deepEqual(await service.sendEmail(mail), { status: 'unknown' });
 });
 
+test('sandbox diagnostic on a live deployment only sends a drop request and redacts IP rejection details', async () => {
+  const live = {
+    ...env, MAIL_MODE: 'live', NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: account.email
+  };
+  let payload;
+  const blocked = async (url, options) => {
+    payload = JSON.parse(options.body);
+    return Response.json({ message: 'Unrecognised IP address PRIVATE' }, { status: 401 });
+  };
+  await assert.rejects(checkMail(live, ['--sandbox'], blocked), error => {
+    assert.match(error.message, /Authorized IPs/);
+    assert.doesNotMatch(error.message, /PRIVATE/);
+    return true;
+  });
+  assert.equal(payload.headers['X-Sib-Sandbox'], 'drop');
+  assert.deepEqual(payload.to, [{ email: 'test@example.org' }]);
+  assert.equal(live.MAIL_MODE, 'live');
+  await assert.rejects(checkMail(live, ['--sandbox', '--send'], blocked), /exactly one/);
+  await assert.rejects(checkMail({}, ['--sandbox'], blocked), /Configure Brevo/);
+});
+
 test('concurrent workers claim once, back off on rejection and never replay an ambiguous result', async t => {
   let time = Date.now();
   let calls = 0;
