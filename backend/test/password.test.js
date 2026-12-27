@@ -7,6 +7,29 @@ const prefix = '/api/auth/password/';
 const profile = { name: 'Demo', email: 'demo@example.test' };
 const newPassword = 'NewPassword!72';
 
+test('malformed password and admin requests are client errors and do not queue mail', async t => {
+  const { asRoot, request, worker } = await api(t);
+  for (const route of ['forgot/request', 'forgot/verify', 'forgot/complete', 'setup']) {
+    await request('POST', prefix + route, 400);
+  }
+  await asRoot('POST', 'auth/password/change/request', 400);
+  await asRoot('POST', 'admins', 400, { ...profile, name: [] });
+  await asRoot('POST', 'admins', 400, { ...profile, email: {} });
+  await asRoot('POST', 'admins', 400, { ...profile, phone: 12 });
+  assert.equal(await worker.runOnce(), false);
+});
+
+test('login throttling normalizes email and expires after the window', async t => {
+  let time = Date.now();
+  const { request } = await api(t, { now: () => time });
+  const login = (email, status) => request('POST', '/api/auth/login', status, { email, password: 'invalid' });
+  for (let i = 0; i < 15; i++) await login(profile.email, 401);
+  await login(' ' + profile.email.toUpperCase() + ' ', 429);
+  await login('other@example.test', 401);
+  time += 15 * 60000;
+  await login(profile.email, 401);
+});
+
 test('pending accounts require an invitation, single-use setup, private projections and a fresh login', async t => {
   let time = Date.now();
   const { request, asRoot, deliver, messages } = await api(t, { now: () => time });

@@ -31,9 +31,9 @@ export function checkPassword(password) {
 }
 
 export function normalizeEmail(value) {
-  if (!value?.trim()) throw new HttpError(400, 'Email address is required');
+  if (typeof value !== 'string' || !value.trim()) throw new HttpError(400, 'Email address is required');
   const email = value.trim().toLowerCase();
-  if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+  if (email.length > 254 || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
     throw new HttpError(400, 'Please provide a valid email address');
   }
   return email;

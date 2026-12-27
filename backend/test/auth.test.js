@@ -18,7 +18,9 @@ test('explicit settings, role variants, token claims and missing profile', async
   const tokens = tokenProvider(settings);
   const auth = createAuthService({
     findForLogin: () => ({ account, matchesPassword: () => true }), findById: () => null
-  }, tokens, access);
+  }, tokens, access, {
+    checkLoginLimit: email => assert.equal(email, account.email)
+  });
   const { token, data } = await auth.login({ email: account.email, password: 'fixture' });
   const claims = tokens.verify(token);
   assert.equal(claims.id, data.id);

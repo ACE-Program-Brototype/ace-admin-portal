@@ -25,11 +25,11 @@ export function passwordController(service) {
     },
     async forgot(req, res) {
       // Keep ordinary database latency differences out of public recovery responses.
-      await Promise.all([service.requestRecovery(req.body.email, req.ip), delay(250)]);
+      await Promise.all([service.requestRecovery(req.body?.email, req.ip), delay(250)]);
       queued(res);
     },
     async change(req, res) {
-      await service.requestChange(req.user, req.body.currentPassword, req.ip);
+      await service.requestChange(req.user, req.body?.currentPassword, req.ip);
       queued(res);
     },
     verifyForgot: verify('forgot'), verifyChange: verify('change'),

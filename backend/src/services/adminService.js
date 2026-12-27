@@ -2,6 +2,10 @@ import { assertId, HttpError } from '../utils/http.js';
 import { normalizeEmail, parseAdminList } from '../validators/admin.js';
 
 function rejectCredentialFields(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      ['name', 'phone', 'email', 'role'].some(key => input[key] !== undefined && typeof input[key] !== 'string')) {
+    throw new HttpError(400, 'Invalid administrator details.');
+  }
   if (['password', 'security', 'sessionVersion', 'invitationStatus', 'accountStatus', 'isSuperAdmin']
     .some(key => Object.hasOwn(input, key))) {
     throw new HttpError(400, 'Passwords and account access cannot be set here.');
@@ -43,7 +47,7 @@ export function createAdminService(admins, access, passwords) {
       throw new HttpError(409, 'An administrator with email "' + normalized + '" already exists');
     }
     return admins.create({
-      name: name.trim(), email: normalized, phone: phone?.trim() || '', ...passwords.invitation(),
+      name: name.trim(), email: normalized, phone: phone?.trim() || '', ...passwords.invitation(normalized),
       role: (typeof role === 'string' && role.trim()) || 'Admin', isSuperAdmin: false, isBlocked: false
     });
   }

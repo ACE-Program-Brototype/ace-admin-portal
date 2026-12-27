@@ -11,7 +11,9 @@ export function createAuthService(admins, tokens, access, passwords) {
     if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       throw new HttpError(400, 'Please provide both email and password');
     }
-    const record = await admins.findForLogin(email.trim().toLowerCase());
+    const identity = email.trim().toLowerCase();
+    await passwords.checkLoginLimit(identity, ip);
+    const record = await admins.findForLogin(identity);
     if (record?.account.accountStatus === 'pending') {
       const setup = await passwords.verify('invite', { email, code: password }, null, ip);
       return { nextStep: 'SET_PASSWORD', ...setup };

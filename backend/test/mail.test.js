@@ -14,6 +14,23 @@ const env = {
 };
 const account = { name: '<Example>', email: 'recipient@example.test' };
 
+test('restricted live mode refuses undeliverable invites before saving and keeps recovery private', async t => {
+  const { asRoot, credentials, request, worker, messages, deliver } = await api(t, {}, {
+    ...env, MAIL_MODE: 'live', MAIL_ALLOWED_RECIPIENTS: account.email
+  });
+  const other = { name: 'Other', email: 'other@example.test' };
+  await asRoot('POST', 'admins', 400, other);
+  assert.equal((await asRoot('GET', 'admins', 200)).total, 0);
+  await asRoot('POST', 'auth/password/change/request', 400, { currentPassword: credentials.password });
+  const forgot = email => request('POST', '/api/auth/password/forgot/request', 202, { email });
+  assert.deepEqual(await forgot(credentials.email), await forgot(other.email));
+  assert.equal(await worker.runOnce(), false);
+  await asRoot('POST', 'admins', 201, { ...account, email: account.email.toUpperCase() });
+  assert.ok(await deliver());
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].email, account.email);
+});
+
 test('mock never sends, sandbox sets the Brevo message header, live honors its allowlist', async () => {
   const settings = mailSettings(env);
   const mail = renderAdminMail(settings, account, 'invite', 'test-value');

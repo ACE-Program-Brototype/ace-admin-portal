@@ -20,9 +20,9 @@ export async function localDatabase(t, beforeDrop = async () => {}) {
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
 }
 
-export async function api(t, providers) {
+export async function api(t, providers, settings = {}) {
   const credentials = { email: randomUUID() + '@example.test', password: randomUUID() };
-  const env = { ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
+  const env = { ...settings, ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
   const { createApp } = await import('../../src/app.js');
   const messages = [];
   const mailProvider = {

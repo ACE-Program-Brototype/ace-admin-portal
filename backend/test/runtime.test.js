@@ -66,7 +66,8 @@ test('production events and errors omit private metadata', () => {
 test('injected repository errors reach the HTTP boundary once without leaking data', async t => {
   const env = { ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'fixture' };
   const app = createApp({ env, logRequests: false, providers: {
-    admins: { async findForLogin() { throw new Error('PRIVATE'); } }
+    admins: { async findForLogin() { throw new Error('PRIVATE'); } },
+    credentials: { takeAttempt: async () => true }
   } });
   const runtime = await startServer({ port: 0 }, { app, connect() {}, disconnect() {} });
   t.after(runtime.stop);
