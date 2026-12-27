@@ -28,3 +28,10 @@ test('explicit settings, role variants, token claims and missing profile', async
   assert.equal(claims.exp - claims.iat, 7 * 86400);
   await assert.rejects(auth.getProfile('1'), { status: 404 });
 });
+
+test('session lookup failure is distinct from invalid credentials', async () => {
+  const tokens = tokenProvider({ secret: 'fixture', expiresIn: '1h' });
+  const auth = createAuthService({ findSession: async () => { throw new Error('offline'); } }, tokens);
+  await assert.rejects(auth.authenticate('invalid'), { status: 401 });
+  await assert.rejects(auth.authenticate(tokens.sign({ id: '1' })), /offline/);
+});

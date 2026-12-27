@@ -1,3 +1,13 @@
+import { isIP } from 'node:net';
+
+// Only named proxy addresses may supply a forwarded client IP for rate limits.
+export function trustedProxies(env) {
+  if (!env.TRUSTED_PROXY_IPS?.trim()) return [];
+  const addresses = env.TRUSTED_PROXY_IPS.split(',').map(value => value.trim());
+  if (!addresses.every(address => isIP(address))) throw new Error('Invalid TRUSTED_PROXY_IPS');
+  return addresses;
+}
+
 export function getDatabaseName(env = process.env) {
   return env.MONGODB_DB_NAME || (env.NODE_ENV === 'production' ? 'ace' : 'ace-test');
 }
@@ -22,11 +32,16 @@ export function required(env, key) {
 export const rootEmail = env => required(env, 'ADMIN_EMAIL').trim().toLowerCase();
 
 export function authSettings(env) {
-  return { secret: required(env, 'JWT_SECRET'), expiresIn: env.JWT_EXPIRES_IN || '7d', root: rootEmail(env) };
+  const secret = required(env, 'JWT_SECRET');
+  if (env.NODE_ENV === 'production' && secret.trim().length < 32) {
+    throw new Error('Production requires a JWT_SECRET of at least 32 characters');
+  }
+  return { secret, expiresIn: env.JWT_EXPIRES_IN || '7d', root: rootEmail(env) };
 }
 
 export function passwordRounds(env = process.env) {
   const rounds = Number(env.BCRYPT_SALT_ROUNDS || 10);
-  if (!Number.isInteger(rounds) || rounds < 4 || rounds > 31) throw new Error('Invalid BCRYPT_SALT_ROUNDS');
+  const minimum = env.NODE_ENV === 'production' ? 10 : 4;
+  if (!Number.isInteger(rounds) || rounds < minimum || rounds > 31) throw new Error('Invalid BCRYPT_SALT_ROUNDS');
   return rounds;
 }

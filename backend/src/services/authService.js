@@ -32,13 +32,14 @@ export function createAuthService(admins, tokens, access, passwords) {
 
   async function authenticate(token) {
     if (!token) throw new HttpError(401, 'Access denied. No authentication token provided.');
-    let account, claims;
+    let claims;
     try {
       claims = tokens.verify(token);
-      account = await admins.findSession(claims.id);
     } catch {
       throw new HttpError(401, 'Invalid or expired authentication token.');
     }
+    // A repository outage must not be treated as an expired login.
+    const account = await admins.findSession(claims.id);
     if (!account) throw new HttpError(401, 'Invalid token: Admin account does not exist.');
     if (account.isBlocked) throw new HttpError(403, 'Your administrator account has been blocked.');
     if (account.accountStatus === 'pending' || (claims.version ?? 0) !== account.version) {

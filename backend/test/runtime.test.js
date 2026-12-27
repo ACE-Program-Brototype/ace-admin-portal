@@ -6,6 +6,21 @@ import { createApp } from '../src/app.js';
 import { createLogger } from '../src/utils/logger.js';
 import { errorHandler, publicError } from '../src/middleware/errorHandler.js';
 import { getAllowedOrigins } from '../src/config/corsOptions.js';
+import { authSettings, passwordRounds } from '../src/config/env.js';
+
+test('deployment safeguards reject weak configuration and use only explicitly trusted proxies', () => {
+  const env = { NODE_ENV: 'production', JWT_SECRET: 'short', ADMIN_EMAIL: 'root@example.test' };
+  assert.throws(() => authSettings(env), /JWT_SECRET/);
+  assert.throws(() => passwordRounds({ ...env, BCRYPT_SALT_ROUNDS: '5' }), /BCRYPT_SALT_ROUNDS/);
+  const appEnv = { ...env, NODE_ENV: 'test' };
+  assert.equal(createApp({ env: appEnv }).get('trust proxy'), false);
+  assert.throws(() => createApp({ env: { ...appEnv, TRUSTED_PROXY_IPS: 'true' } }), /TRUSTED_PROXY_IPS/);
+  const app = createApp({ env: { ...appEnv, TRUSTED_PROXY_IPS: '192.0.2.1, ::1' } });
+  const trusted = app.get('trust proxy fn');
+  assert.equal(trusted('192.0.2.1'), true);
+  assert.equal(trusted('192.0.2.2'), false);
+  assert.equal(trusted('::1'), true);
+});
 
 test('startup, CORS, health, error response and idempotent shutdown', async t => {
   const env = { ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'testing', CLIENT_URL: 'https://one.test/', ALLOWED_ORIGINS: ' https://one.test///,https://two.test, ' };

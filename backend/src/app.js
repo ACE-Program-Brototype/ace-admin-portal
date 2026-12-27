@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { randomUUID } from 'node:crypto';
 import { corsOptions } from './config/corsOptions.js';
+import { trustedProxies } from './config/env.js';
 import { dependencies } from './dependencies.js';
 import { apiRoutes } from './routes/apiRoutes.js';
 import { notFound } from './middleware/notFound.js';
@@ -11,6 +12,8 @@ import { errorHandler } from './middleware/errorHandler.js';
 
 export function createApp({ env = process.env, logRequests = true, providers } = {}) {
   const app = express();
+  const proxies = trustedProxies(env);
+  if (proxies.length) app.set('trust proxy', proxies);
   app.use(helmet());
   app.use((req, res, next) => {
     req.id = randomUUID();
