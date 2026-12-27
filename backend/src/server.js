@@ -52,8 +52,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   dotenv.config();
   try {
     handleShutdown(await startServer(readSettings()));
-  } catch {
-    logger.error('Startup failed check configuration and database');
+  } catch (error) {
+    if (error.code === 'EADDRINUSE') {
+      logger.error('Server port already in use', { port: error.port });
+    } else {
+      logger.error('Startup failed check configuration and database');
+    }
     process.exitCode = 1;
   }
 }
