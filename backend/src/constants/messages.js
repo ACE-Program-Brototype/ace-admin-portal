@@ -26,7 +26,11 @@ export const MESSAGES = Object.freeze({
     INVALID_URL: 'Please provide a valid http or https URL',
     URL_TOO_LONG: 'URL must be at most 2048 characters',
     PHOTO_NOT_CONFIGURED: 'Photo uploads are not configured yet.',
-    PHOTO_UPLOAD_FAILED: 'Photo upload failed. Please try again.'
+    PHOTO_UPLOAD_FAILED: 'Photo upload failed. Please try again.',
+    RESUME_NOT_CONFIGURED: 'Resume uploads are not configured yet.',
+    RESUME_UPLOAD_FAILED: 'Resume upload failed. Please try again.',
+    RESUME_NOT_FOUND: 'No resume uploaded',
+    RESUME_DELETE_SUCCESS: 'Resume deleted successfully'
   }
 });
 
