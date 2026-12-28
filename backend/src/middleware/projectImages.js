@@ -1,5 +1,6 @@
 import multer from 'multer';
 import { matchesImage } from '../utils/matchesImage.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 const receive = multer({
   storage: multer.memoryStorage(),
@@ -12,13 +13,13 @@ const receive = multer({
 export function receiveProjectImages(req, res, next) {
   receive(req, res, error => {
     if (error?.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ success: false, message: 'Each project image must be 5 MB or smaller.' });
+      return res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ success: false, message: 'Each project image must be 5 MB or smaller.' });
     }
     if (error?.code === 'LIMIT_FILE_COUNT' || error?.code === 'LIMIT_UNEXPECTED_FILE') {
-      return res.status(400).json({ success: false, message: 'Use coverImage for one cover and screenshots for up to five screenshots.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: 'Use coverImage for one cover and screenshots for up to five screenshots.' });
     }
     if (error) {
-      return res.status(400).json({ success: false, message: 'Invalid project form data.' });
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: 'Invalid project form data.' });
     }
     for (const image of Object.values(req.files ?? {}).flat()) {
       if (
@@ -28,7 +29,7 @@ export function receiveProjectImages(req, res, next) {
         image.mimetype = 'image/jpeg';
       }
       if (!matchesImage(image)) {
-        return res.status(400).json({ success: false, message: 'Project images must be JPEG, PNG or WebP files.' });
+        return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: 'Project images must be JPEG, PNG or WebP files.' });
       }
     }
     next();

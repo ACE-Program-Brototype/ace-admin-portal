@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export const DOMAIN_OPTIONS = [
   'MERN',
@@ -119,7 +120,7 @@ export const validateContactForm = (req, res, next) => {
     const firstErrorMessage = Object.values(errors)[0];
     logger.warn(`[Validation Failed] ${req.method} ${req.originalUrl} - ${firstErrorMessage}`, errors);
 
-    return res.status(400).json({
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
       message: firstErrorMessage,
       errors

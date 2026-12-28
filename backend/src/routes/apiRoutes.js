@@ -6,12 +6,13 @@ import projectRoutes from './projectRoutes.js';
 import { protectAdmin } from '../middleware/authMiddleware.js';
 import { receiveStudentPhoto } from '../middleware/studentPhoto.js';
 import { listStudents, saveStudent } from '../controllers/studentController.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 const router = Router();
 
 // Health check endpoint
 router.get('/health', (req, res) => {
-  res.status(200).json({
+  res.status(HTTP_STATUS.OK).json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()

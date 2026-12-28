@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Admin } from '../models/Admin.js';
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 function getBearerToken(req) {
   return req.headers.authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
@@ -13,7 +14,7 @@ export const protectAdmin = async (req, res, next) => {
   const token = getBearerToken(req);
 
   if (!token) {
-    return res.status(401).json({
+    return res.status(HTTP_STATUS.UNAUTHORIZED).json({
       success: false,
       message: 'Access denied. No authentication token provided.'
     });
@@ -23,19 +24,19 @@ export const protectAdmin = async (req, res, next) => {
     const secret = process.env.JWT_SECRET || 'ace_admin_portal_default_secret_key';
     const decoded = jwt.verify(token, secret);
     if (decoded.role === 'student') {
-      return res.status(401).json({ success: false, message: 'An admin token is required.' });
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ success: false, message: 'An admin token is required.' });
     }
 
     const admin = await Admin.findById(decoded.id);
     if (!admin) {
-      return res.status(401).json({
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
         success: false,
         message: 'Invalid token: Admin account does not exist.'
       });
     }
 
     if (admin.isBlocked) {
-      return res.status(403).json({
+      return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
         message: 'Your administrator account has been blocked.'
       });
@@ -45,7 +46,7 @@ export const protectAdmin = async (req, res, next) => {
     next();
   } catch (error) {
     logger.warn(`[Auth Middleware] Token verification failed: ${error.message}`);
-    return res.status(401).json({
+    return res.status(HTTP_STATUS.UNAUTHORIZED).json({
       success: false,
       message: 'Invalid or expired authentication token.'
     });
@@ -57,7 +58,7 @@ export const protectAdmin = async (req, res, next) => {
  */
 export const requireSuperAdmin = (req, res, next) => {
   if (!req.user) {
-    return res.status(401).json({
+    return res.status(HTTP_STATUS.UNAUTHORIZED).json({
       success: false,
       message: 'Authentication required.'
     });
@@ -70,7 +71,7 @@ export const requireSuperAdmin = (req, res, next) => {
 
   if (!isSuper) {
     logger.warn(`[Access Denied] Admin ${req.user.email} attempted superadmin operation.`);
-    return res.status(403).json({
+    return res.status(HTTP_STATUS.FORBIDDEN).json({
       success: false,
       message: 'Access denied: Super Administrator privileges are required for this action.'
     });

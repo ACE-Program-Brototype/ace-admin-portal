@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Admin } from '../models/Admin.js';
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 /**
  * Generates a signed JWT token for an admin user.
@@ -34,7 +35,7 @@ export const login = async (req, res, next) => {
 
     // Validate inputs
     if (!email || !password) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Please provide both email and password'
       });
@@ -47,7 +48,7 @@ export const login = async (req, res, next) => {
 
     if (!admin) {
       logger.warn(`[Auth] Failed login attempt for non-existent email: ${normalizedEmail}`);
-      return res.status(401).json({
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
         success: false,
         message: 'Invalid email or password'
       });
@@ -57,7 +58,7 @@ export const login = async (req, res, next) => {
     const isMatch = await admin.comparePassword(password);
     if (!isMatch) {
       logger.warn(`[Auth] Failed login attempt (invalid password) for email: ${normalizedEmail}`);
-      return res.status(401).json({
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
         success: false,
         message: 'Invalid email or password'
       });
@@ -66,7 +67,7 @@ export const login = async (req, res, next) => {
     // Check if administrator account is blocked
     if (admin.isBlocked) {
       logger.warn(`[Auth] Blocked admin attempted login: ${normalizedEmail}`);
-      return res.status(403).json({
+      return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
         message: 'Your administrator account has been blocked. Please contact the Super Administrator.'
       });
@@ -82,7 +83,7 @@ export const login = async (req, res, next) => {
       admin.role === 'superadmin' ||
       admin.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'admin@ace.com').toLowerCase().trim();
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       message: 'Login successful',
       token,
@@ -108,7 +109,7 @@ export const getMe = async (req, res, next) => {
   try {
     const admin = await Admin.findById(req.user.id);
     if (!admin) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Admin account not found'
       });
@@ -119,7 +120,7 @@ export const getMe = async (req, res, next) => {
       admin.role === 'superadmin' ||
       admin.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'admin@ace.com').toLowerCase().trim();
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       data: {
         id: admin._id,

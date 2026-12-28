@@ -2,20 +2,21 @@ import { Project } from '../models/Project.js';
 import { createProjectSchema } from '../schemas/projectSchema.js';
 import { hasCloudinaryConfig } from '../services/cloudinaryImages.js';
 import { discardProjectImages, uploadProjectImages } from '../services/projectImages.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export async function createProject(req, res, next) {
   const input = createProjectSchema.safeParse(req.body ?? {});
   if (!input.success) {
     const [issue] = input.error.issues;
     const field = issue.path.join('.');
-    return res.status(400).json({
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
       message: field ? `${field}: ${issue.message}` : issue.message
     });
   }
 
   if (!req.files?.coverImage?.length) {
-    return res.status(400).json({
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
       message: 'A cover picture is required. Upload it as coverImage.'
     });
@@ -27,12 +28,12 @@ export async function createProject(req, res, next) {
   try {
     await project.validate();
     if (!hasCloudinaryConfig()) {
-      return res.status(503).json({ success: false, message: 'Project image uploads are not configured yet.' });
+      return res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({ success: false, message: 'Project image uploads are not configured yet.' });
     }
     try {
       uploaded = await uploadProjectImages(req.files);
     } catch {
-      return res.status(502).json({ success: false, message: 'Project image upload failed. Please try again.' });
+      return res.status(HTTP_STATUS.BAD_GATEWAY).json({ success: false, message: 'Project image upload failed. Please try again.' });
     }
 
     project.coverImageUrl = uploaded.coverImage.url;
@@ -47,7 +48,7 @@ export async function createProject(req, res, next) {
     }
     return next(error);
   }
-  res.status(201).json({ success: true, data: project });
+  res.status(HTTP_STATUS.CREATED).json({ success: true, data: project });
 }
 
 export async function listProjects(req, res, next) {
@@ -68,7 +69,7 @@ export async function getProject(req, res, next) {
       is_deleted: { $ne: true }
     });
     if (!data) {
-      return res.status(404).json({ success: false, message: 'Project not found.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Project not found.' });
     }
     res.json({ success: true, data });
   } catch (error) {
@@ -83,7 +84,7 @@ export async function deleteProject(req, res, next) {
       { $set: { is_deleted: true } }
     );
     if (!matchedCount) {
-      return res.status(404).json({ success: false, message: 'Project not found.' });
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Project not found.' });
     }
     res.json({ success: true, message: 'Project deleted.' });
   } catch (error) {
