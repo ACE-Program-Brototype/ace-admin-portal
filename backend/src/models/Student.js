@@ -19,6 +19,8 @@ const studentSchema = new mongoose.Schema({
   linkedin: { type: String, trim: true, validate: isWebUrl },
   photoUrl: { type: String, trim: true, validate: isWebUrl },
   photoPublicId: { type: String, trim: true },
+  resumeUrl: { type: String, trim: true, validate: isWebUrl },
+  resumePublicId: { type: String, trim: true },
   password: { type: String, minlength: 6, select: false }
 }, { timestamps: true, collection: 'students', toJSON: { virtuals: true } });
 

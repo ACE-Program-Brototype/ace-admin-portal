@@ -1,5 +1,9 @@
 import { Student } from '../models/Student.js';
 
+export const findStudentById = async (id) => {
+  return Student.findById(id);
+};
+
 export const findStudentByEmail = async (email) => {
   return Student.findOne({ email }).select('+password');
 };

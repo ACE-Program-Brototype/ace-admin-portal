@@ -4,9 +4,17 @@ import authRoutes from './authRoutes.js';
 import adminRoutes from './adminRoutes.js';
 import projectRoutes from './projectRoutes.js';
 import { protectAdmin } from '../middleware/authMiddleware.js';
-import { receiveStudentPhoto } from '../middleware/studentPhoto.js';
+import { protectStudent } from '../middleware/studentAuthMiddleware.js';
+import { receiveStudentPhoto, receiveStudentProfileFiles } from '../middleware/studentPhoto.js';
+import { validate } from '../middleware/validate.js';
 import { listStudents, saveStudent } from '../controllers/studentController.js';
 import { HTTP_STATUS } from '../constants/statusCodes.js';
+import {
+  getStudentProfile,
+  updateStudentProfile,
+  deleteStudentResume
+} from '../controllers/studentProfileController.js';
+import { updateStudentProfileSchema } from '../validations/studentProfileValidation.js';
 
 const router = Router();
 
@@ -25,6 +33,16 @@ router.use('/auth', authRoutes);
 // Admin management routes (Super Admin only: GET /api/admins, POST /api/admins, etc.)
 router.use('/admins', adminRoutes);
 router.use('/projects', projectRoutes);
+
+router.get('/students/profile', protectStudent, getStudentProfile);
+router.patch(
+  '/students/profile',
+  protectStudent,
+  receiveStudentProfileFiles,
+  validate(updateStudentProfileSchema),
+  updateStudentProfile
+);
+router.delete('/students/profile/resume', protectStudent, deleteStudentResume);
 
 router.get('/students', protectAdmin, listStudents);
 router.post('/students', protectAdmin, receiveStudentPhoto, saveStudent);
