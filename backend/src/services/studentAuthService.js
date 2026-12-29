@@ -43,6 +43,7 @@ export const loginStudentService = async ({ email, password }) => {
       github: student.github,
       linkedin: student.linkedin,
       photoUrl: student.photoUrl,
+      resumeUrl: student.resumeUrl,
       role: ROLES.STUDENT
     }
   };
