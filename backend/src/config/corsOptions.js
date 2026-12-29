@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 const parseOrigins = (value = '') =>
   value
@@ -32,11 +33,11 @@ export const corsOptions = {
 
     logger.warn(`[CORS Blocked] Request from unauthorized origin: ${origin}`);
     const error = new Error(`Not allowed by CORS: Origin "${origin}" is not authorized`);
-    error.status = 403;
+    error.status = HTTP_STATUS.FORBIDDEN;
     return callback(error);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
-  optionsSuccessStatus: 200
+  optionsSuccessStatus: HTTP_STATUS.OK
 };

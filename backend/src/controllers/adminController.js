@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { Admin } from '../models/Admin.js';
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 // @desc    Get all organizational admins (Server-side pagination, search, sort, excluding Super Admin)
 // @route   GET /api/admins
@@ -60,7 +61,7 @@ export const getAdmins = async (req, res, next) => {
 
     const pages = Math.ceil(total / limit) || 1;
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       count: admins.length,
       total,
@@ -115,14 +116,14 @@ export const createAdmin = async (req, res, next) => {
 
     // 1. Input validations
     if (!name || !name.trim()) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Full name is required'
       });
     }
 
     if (!email || !email.trim()) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Email address is required'
       });
@@ -131,7 +132,7 @@ export const createAdmin = async (req, res, next) => {
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailRegex.test(normalizedEmail)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Please provide a valid email address'
       });
@@ -139,7 +140,7 @@ export const createAdmin = async (req, res, next) => {
 
     const passwordValidation = validateAdminPassword(password);
     if (!passwordValidation.isValid) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: passwordValidation.message
       });
@@ -151,7 +152,7 @@ export const createAdmin = async (req, res, next) => {
     // 2. Uniqueness check
     const existingAdmin = await Admin.findOne({ email: normalizedEmail });
     if (existingAdmin) {
-      return res.status(409).json({
+      return res.status(HTTP_STATUS.CONFLICT).json({
         success: false,
         message: `An administrator with email "${normalizedEmail}" already exists`
       });
@@ -178,7 +179,7 @@ export const createAdmin = async (req, res, next) => {
 
     logger.success(`[Admin Controller] Created admin: ${normalizedEmail} (Role: ${assignedRole}, ID: ${newAdmin._id})`);
 
-    res.status(201).json({
+    res.status(HTTP_STATUS.CREATED).json({
       success: true,
       message: 'Administrator created successfully',
       data: {
@@ -207,7 +208,7 @@ export const getAdminById = async (req, res, next) => {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Invalid administrator ID format'
       });
@@ -215,13 +216,13 @@ export const getAdminById = async (req, res, next) => {
 
     const admin = await Admin.findById(id).select('-password');
     if (!admin) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Administrator not found'
       });
     }
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       data: admin
     });
@@ -240,7 +241,7 @@ export const updateAdmin = async (req, res, next) => {
     const { name, email, phone, role, password, isBlocked } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Invalid administrator ID format'
       });
@@ -248,7 +249,7 @@ export const updateAdmin = async (req, res, next) => {
 
     const admin = await Admin.findById(id);
     if (!admin) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Administrator not found'
       });
@@ -256,7 +257,7 @@ export const updateAdmin = async (req, res, next) => {
 
     // Safety: Super admin cannot block their own account
     if (req.user.id.toString() === id && isBlocked === true) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'You cannot block your own administrator account.'
       });
@@ -271,14 +272,14 @@ export const updateAdmin = async (req, res, next) => {
       if (normalizedEmail !== admin.email) {
         const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
         if (!emailRegex.test(normalizedEmail)) {
-          return res.status(400).json({
+          return res.status(HTTP_STATUS.BAD_REQUEST).json({
             success: false,
             message: 'Please provide a valid email address'
           });
         }
         const duplicate = await Admin.findOne({ email: normalizedEmail, _id: { $ne: id } });
         if (duplicate) {
-          return res.status(409).json({
+          return res.status(HTTP_STATUS.CONFLICT).json({
             success: false,
             message: `Email "${normalizedEmail}" is already in use by another account`
           });
@@ -298,7 +299,7 @@ export const updateAdmin = async (req, res, next) => {
     if (password && typeof password === 'string' && password.trim()) {
       const passwordValidation = validateAdminPassword(password);
       if (!passwordValidation.isValid) {
-        return res.status(400).json({
+        return res.status(HTTP_STATUS.BAD_REQUEST).json({
           success: false,
           message: passwordValidation.message
         });
@@ -316,7 +317,7 @@ export const updateAdmin = async (req, res, next) => {
 
     logger.success(`[Admin Controller] Updated admin: ${admin.email} (ID: ${admin._id})`);
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       message: 'Administrator updated successfully',
       data: {
@@ -345,7 +346,7 @@ export const toggleBlockAdmin = async (req, res, next) => {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Invalid administrator ID format'
       });
@@ -353,7 +354,7 @@ export const toggleBlockAdmin = async (req, res, next) => {
 
     // Safety: Super admin cannot block own account
     if (req.user.id.toString() === id) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'You cannot block your own administrator account.'
       });
@@ -361,7 +362,7 @@ export const toggleBlockAdmin = async (req, res, next) => {
 
     const admin = await Admin.findById(id);
     if (!admin) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Administrator not found'
       });
@@ -370,7 +371,7 @@ export const toggleBlockAdmin = async (req, res, next) => {
     // Disallow blocking the root system administrator
     const rootAdminEmail = (process.env.ADMIN_EMAIL || 'admin@ace.com').toLowerCase().trim();
     if (admin.email.toLowerCase() === rootAdminEmail || admin.isSuperAdmin) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'The root system administrator cannot be blocked.'
       });
@@ -388,7 +389,7 @@ export const toggleBlockAdmin = async (req, res, next) => {
     const actionText = admin.isBlocked ? 'blocked' : 'unblocked';
     logger.info(`[Admin Controller] Admin "${admin.email}" has been ${actionText} by Super Admin ${req.user.email}`);
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       message: `Administrator "${admin.name}" has been ${actionText} successfully.`,
       data: {
@@ -415,7 +416,7 @@ export const deleteAdmin = async (req, res, next) => {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Invalid administrator ID format'
       });
@@ -423,7 +424,7 @@ export const deleteAdmin = async (req, res, next) => {
 
     // Safety: Super admin cannot delete own account
     if (req.user.id.toString() === id) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'You cannot delete your own administrator account.'
       });
@@ -431,7 +432,7 @@ export const deleteAdmin = async (req, res, next) => {
 
     const admin = await Admin.findById(id);
     if (!admin) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Administrator not found'
       });
@@ -440,7 +441,7 @@ export const deleteAdmin = async (req, res, next) => {
     // Disallow deleting the root system administrator
     const rootAdminEmail = (process.env.ADMIN_EMAIL || 'admin@ace.com').toLowerCase().trim();
     if (admin.email.toLowerCase() === rootAdminEmail || admin.isSuperAdmin) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'The root system administrator cannot be deleted.'
       });
@@ -450,7 +451,7 @@ export const deleteAdmin = async (req, res, next) => {
 
     logger.info(`[Admin Controller] Admin "${admin.email}" deleted by Super Admin ${req.user.email}`);
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       message: `Administrator "${admin.name}" deleted successfully.`
     });

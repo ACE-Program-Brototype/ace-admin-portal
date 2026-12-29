@@ -1,25 +1,26 @@
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export const errorHandler = (err, req, res, next) => {
-  let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  let statusCode = res.statusCode === HTTP_STATUS.OK ? HTTP_STATUS.INTERNAL_SERVER_ERROR : res.statusCode;
   let message = err.message || 'Internal Server Error';
 
   // Handle Mongoose CastError (invalid ObjectId)
   if (err.name === 'CastError' && err.kind === 'ObjectId') {
-    statusCode = 400;
+    statusCode = HTTP_STATUS.BAD_REQUEST;
     message = 'Resource not found: Invalid ID format';
   }
 
   // Handle Mongoose duplicate key error
   if (err.code === 11000) {
-    statusCode = 409;
+    statusCode = HTTP_STATUS.CONFLICT;
     const field = Object.keys(err.keyValue || {})[0];
     message = field ? `Duplicate value entered for ${field}` : 'Duplicate key error';
   }
 
   // Handle Mongoose validation error
   if (err.name === 'ValidationError') {
-    statusCode = 400;
+    statusCode = HTTP_STATUS.BAD_REQUEST;
     message = Object.values(err.errors)
       .map((item) => item.message)
       .join(', ');

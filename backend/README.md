@@ -222,6 +222,33 @@ an admin supplies an ACE ID. New students require an ID from `ACE100` through
 `npm run test:students` uses a temporary collection on local MongoDB at
 `127.0.0.1:27017` and simulates Cloudinary uploads.
 
+## Project creation and images
+
+Project routes accept `Authorization: Bearer <jwt>` or the student login cookie
+and verify tokens with `JWT_SECRET`. Project routes require the `student` role.
+To generate a student token for local testing, run
+`npm run --silent student:token -- <studentMongoId>` from `backend`.
+
+`POST /api/projects` accepts `multipart/form-data` and requires a project
+`name`, a `description` of at least 6 characters, and one `coverImage` file.
+The server uploads the cover and saves its Cloudinary URL and public ID.
+The server sets `studentId` from the authenticated student's MongoDB `_id`.
+Students can list, view, and delete their own projects.
+
+Optional fields include `status` (`IN_PROGRESS`, `COMPLETED`, or `ARCHIVED`),
+`github`, `liveLink`, and `explanationLink`. Multipart requests can include up
+to five files under the repeated `screenshots` field. Uploaded images must be
+JPEG, PNG, or WebP and no larger than 5 MiB each.
+
+Project uploads use the Cloudinary credentials above. Set
+`CLOUDINARY_PROJECT_ASSET_FOLDER` to override the default `ACE-project-images`
+folder.
+
+If the database already has projects stored with `aceId`, run
+`node src/scripts/migrateProjectStudentIds.js` from `backend` before serving
+project traffic with this version. The script converts projects whose ACE IDs
+match a student and reports any projects that need manual review.
+
 ## Run Locally
 
 ```bash

@@ -7,6 +7,7 @@ import {
 } from '../models/ContactSubmission.js';
 import { syncToGoogleSheets } from '../services/googleSheetService.js';
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 const formatSubmission = (submission) => {
   const doc = submission.toObject();
@@ -56,7 +57,7 @@ export const submitContactForm = async (req, res, next) => {
       logger.info(
         `[Contact] Duplicate submission blocked — matched on ${matchedOn}: ${email} / ${phone} (existing ID: ${existingSubmission._id})`
       );
-      return res.status(200).json({
+      return res.status(HTTP_STATUS.OK).json({
         success: true,
         duplicate: true,
         message:
@@ -82,7 +83,7 @@ export const submitContactForm = async (req, res, next) => {
     );
 
     // 1. Send immediate success response to client
-    res.status(201).json({
+    res.status(HTTP_STATUS.CREATED).json({
       success: true,
       message: 'Contact form submitted successfully',
       data: {
@@ -155,7 +156,7 @@ export const getContactSubmissions = async (req, res, next) => {
     if (req.query.startDate || req.query.endDate) {
       const range = submissionDateRange(req.query.startDate, req.query.endDate);
       if (!range) {
-        return res.status(400).json({ success: false, message: 'Invalid submission date range' });
+        return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: 'Invalid submission date range' });
       }
       query.createdAt = range;
     }
@@ -219,7 +220,7 @@ export const getContactSubmissions = async (req, res, next) => {
 
     const formattedSubmissions = submissions.map(formatSubmission);
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       count: formattedSubmissions.length,
       total,
@@ -246,7 +247,7 @@ export const getContactSubmissionById = async (req, res, next) => {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Invalid submission ID format'
       });
@@ -255,13 +256,13 @@ export const getContactSubmissionById = async (req, res, next) => {
     const submission = await ContactSubmission.findById(id);
 
     if (!submission) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Contact submission not found'
       });
     }
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       data: formatSubmission(submission)
     });
@@ -279,14 +280,14 @@ export const updateEnquiryStatus = async (req, res, next) => {
     const { status: targetStatus, scheduledAt, meetLink, feedback, notes } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: 'Invalid submission ID format'
       });
     }
 
     if (!targetStatus || !ENQUIRY_STATUSES.includes(targetStatus.toUpperCase())) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: `Invalid status. Allowed values are: ${ENQUIRY_STATUSES.join(', ')}`
       });
@@ -296,7 +297,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
     const submission = await ContactSubmission.findById(id);
 
     if (!submission) {
-      return res.status(404).json({
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
         message: 'Contact enquiry not found'
       });
@@ -309,7 +310,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
     const allowedTransitions = VALID_STATUS_TRANSITIONS[currentStatus] || [];
     const isOverride = req.body.adminOverride === true || req.query.override === 'true';
     if (isStatusChanged && !isOverride && !allowedTransitions.includes(newStatus)) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: `Invalid status transition from "${currentStatus}" to "${newStatus}". Allowed transitions from "${currentStatus}" are: ${
           allowedTransitions.length > 0 ? allowedTransitions.join(', ') : 'None (Terminal status)'
@@ -321,14 +322,14 @@ export const updateEnquiryStatus = async (req, res, next) => {
     let parsedScheduledAt = null;
     if (newStatus === 'SCHEDULED') {
       if (!scheduledAt) {
-        return res.status(400).json({
+        return res.status(HTTP_STATUS.BAD_REQUEST).json({
           success: false,
           message: 'Date and time are required when scheduling an enquiry'
         });
       }
       parsedScheduledAt = new Date(scheduledAt);
       if (isNaN(parsedScheduledAt.getTime())) {
-        return res.status(400).json({
+        return res.status(HTTP_STATUS.BAD_REQUEST).json({
           success: false,
           message: 'Please provide a valid date and time for scheduling'
         });
@@ -338,7 +339,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
     // Specific validation: ON SELECTED / REJECTED -> feedback required
     if (newStatus === 'SELECTED' || newStatus === 'REJECTED') {
       if (!feedback || !feedback.trim()) {
-        return res.status(400).json({
+        return res.status(HTTP_STATUS.BAD_REQUEST).json({
           success: false,
           message: `Feedback is required when marking an enquiry as ${newStatus}`
         });
@@ -360,7 +361,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
     const hasNotes = Boolean(trimmedNotes);
 
     if (!isStatusChanged && !isScheduledChanged && !isFeedbackChanged && !hasNotes) {
-      return res.status(400).json({
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: `Enquiry is already in "${currentStatus}" status with no new evaluation changes`
       });
@@ -414,7 +415,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
       `[Contact] Status updated for ${submission.email}: ${currentStatus} -> ${newStatus} by ${historyItem.changedByName}`
     );
 
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       message: `Enquiry status updated to ${newStatus} successfully`,
       data: formatSubmission(submission)

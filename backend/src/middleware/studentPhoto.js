@@ -1,4 +1,5 @@
 import multer from 'multer';
+import { matchesImage } from '../utils/matchesImage.js';
 import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 const storage = multer.memoryStorage();

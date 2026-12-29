@@ -1,6 +1,7 @@
 import { Student } from '../models/Student.js';
 import { uploadStudentPhoto, discardStudentPhoto, hasCloudinaryConfig } from '../services/studentPhotos.js';
 import { logger } from '../utils/logger.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 const limits = {
   aceId: 6, name: 120, batch: 40, stack: 100, email: 254,
@@ -9,7 +10,7 @@ const limits = {
 const optional = new Set(['email', 'github', 'linkedin']);
 
 function invalid(res, message) {
-  return res.status(400).json({ success: false, message });
+  return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message });
 }
 
 export async function listStudents(req, res, next) {
@@ -59,28 +60,28 @@ export async function saveStudent(req, res, next) {
   let uploaded;
   try {
     const student = id ? await Student.findById(id) : new Student();
-    if (!student) return res.status(404).json({ success: false, message: 'Student not found.' });
+    if (!student) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Student not found.' });
     student.set(changes);
     if (req.file) {
       await student.validate();
       if (!hasCloudinaryConfig()) {
-        return res.status(503).json({ success: false, message: 'Photo uploads are not configured yet.' });
+        return res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({ success: false, message: 'Photo uploads are not configured yet.' });
       }
       try {
         uploaded = await uploadStudentPhoto(req.file);
       } catch {
-        return res.status(502).json({ success: false, message: 'Photo upload failed. Please try again.' });
+        return res.status(HTTP_STATUS.BAD_GATEWAY).json({ success: false, message: 'Photo upload failed. Please try again.' });
       }
       student.set(uploaded);
     }
     await student.save();
-    res.status(id ? 200 : 201).json({ success: true, id: student.id });
+    res.status(id ? HTTP_STATUS.OK : HTTP_STATUS.CREATED).json({ success: true, id: student.id });
   } catch (error) {
     if (uploaded && (error.code === 11000 || error.name === 'ValidationError')) {
       await discardStudentPhoto(uploaded.photoPublicId).catch(() => logger.warn('Student photo cleanup failed'));
     }
     if (error.code === 11000 && error.keyPattern?.aceId) {
-      return res.status(409).json({ success: false, message: 'This ACE ID is already assigned.' });
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: 'This ACE ID is already assigned.' });
     }
     if (error.name === 'ValidationError') {
       const field = Object.keys(error.errors)[0];
