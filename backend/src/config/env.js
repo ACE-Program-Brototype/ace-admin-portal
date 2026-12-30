@@ -39,6 +39,14 @@ export function authSettings(env) {
   return { secret, expiresIn: env.JWT_EXPIRES_IN || '7d', root: rootEmail(env) };
 }
 
+export function studentAuthSettings(env) {
+  return {
+    cookieName: env.STUDENT_TOKEN_COOKIE?.trim() || 'studentToken',
+    maxAge: Number(env.COOKIE_MAX_AGE) || 7 * 24 * 60 * 60 * 1000,
+    isProduction: env.NODE_ENV === 'production'
+  };
+}
+
 export function passwordRounds(env = process.env) {
   const rounds = Number(env.BCRYPT_SALT_ROUNDS || 10);
   const minimum = env.NODE_ENV === 'production' ? 10 : 4;

@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/http.js';
+import { ROLES } from '../constants/roles.js';
 import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export function createAuthService(admins, tokens, access, passwords) {
@@ -38,6 +39,9 @@ export function createAuthService(admins, tokens, access, passwords) {
       claims = tokens.verify(token);
     } catch {
       throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Invalid or expired authentication token.');
+    }
+    if (claims.role === ROLES.STUDENT) {
+      throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'An admin token is required.');
     }
     // A repository outage must not be treated as an expired login.
     const account = await admins.findSession(claims.id);
