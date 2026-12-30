@@ -48,5 +48,5 @@ export async function api(t, providers) {
 
   const root = await request('POST', '/api/auth/login', 200, credentials);
   const asRoot = (method, path, status, body) => request(method, '/api/' + path, status, body, root.token);
-  return { request, asRoot, root, credentials };
+  return { request, asRoot, root, credentials, origin };
 }

@@ -1,14 +1,5 @@
 import mongoose from 'mongoose';
-
-function isWebUrl(value) {
-  if (value == null) return true;
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-}
+import { isWebUrl } from '../utils/isWebUrl.js';
 
 const studentSchema = new mongoose.Schema({
   aceId: {
@@ -27,7 +18,10 @@ const studentSchema = new mongoose.Schema({
   github: { type: String, trim: true, validate: isWebUrl },
   linkedin: { type: String, trim: true, validate: isWebUrl },
   photoUrl: { type: String, trim: true, validate: isWebUrl },
-  photoPublicId: { type: String, trim: true }
+  photoPublicId: { type: String, trim: true },
+  resumeUrl: { type: String, trim: true, validate: isWebUrl },
+  resumePublicId: { type: String, trim: true },
+  password: { type: String, minlength: 6, select: false }
 }, { timestamps: true, collection: 'students', toJSON: { virtuals: true } });
 
 studentSchema.virtual('isIncomplete').get(function () {

@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/http.js';
+import { ROLES } from '../constants/roles.js';
 
 export function createAuthService(admins, tokens, access) {
   function profile(account) {
@@ -26,13 +27,16 @@ export function createAuthService(admins, tokens, access) {
 
   async function authenticate(token) {
     if (!token) throw new HttpError(401, 'Access denied. No authentication token provided.');
-    let account;
+    let claims;
     try {
-      const claims = tokens.verify(token);
-      account = await admins.findById(claims.id);
+      claims = tokens.verify(token);
     } catch {
       throw new HttpError(401, 'Invalid or expired authentication token.');
     }
+    if (claims.role === ROLES.STUDENT) {
+      throw new HttpError(401, 'An admin token is required.');
+    }
+    const account = await admins.findById(claims.id);
     if (!account) throw new HttpError(401, 'Invalid token: Admin account does not exist.');
     if (account.isBlocked) throw new HttpError(403, 'Your administrator account has been blocked.');
     return { ...account, id: String(account._id) };

@@ -2,8 +2,7 @@ import { asyncHandler, HttpError } from '../utils/http.js';
 
 export function authMiddleware(auth, access) {
   const protectAdmin = asyncHandler(async (req, res, next) => {
-    const header = req.headers.authorization;
-    const token = header?.startsWith('Bearer ') ? header.split(' ')[1] : undefined;
+    const token = req.headers.authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
     req.user = await auth.authenticate(token);
     next();
   });
