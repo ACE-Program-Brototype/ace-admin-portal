@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { parseOrigins } from './corsOptions.js';
 import { required } from './env.js';
 
 function number(env, key, fallback, min, max) {
@@ -12,27 +12,40 @@ function mailbox(value) {
   return value.toLowerCase();
 }
 
+function portalOrigin(env) {
+  const explicit = env.ADMIN_PORTAL_URL?.trim();
+  if (explicit) return explicit;
+  const clients = parseOrigins(env.CLIENT_URL);
+  if (clients.length === 1) return clients[0];
+  return required(env, 'ADMIN_PORTAL_URL');
+}
+
 export function mailSettings(env) {
-  const mode = env.MAIL_MODE || 'mock';
+  const mode = env.MAIL_MODE || 'live';
   const production = env.NODE_ENV === 'production';
-  if (!['mock', 'sandbox', 'live'].includes(mode)) throw new Error('Invalid MAIL_MODE');
+  if (!['sandbox', 'live'].includes(mode)) throw new Error('Invalid MAIL_MODE');
   if (production && mode !== 'live') throw new Error('Production requires live mail');
-  const offline = mode === 'mock';
-  const secret = offline && !env.OTP_SECRET ? randomBytes(32).toString('hex') : required(env, 'OTP_SECRET');
+  const secret = required(env, 'OTP_SECRET');
   if (secret.trim().length < 32 || secret === env.JWT_SECRET) throw new Error('Use a separate OTP_SECRET');
-  const portal = new URL(offline && !env.ADMIN_PORTAL_URL ? 'http://localhost:5173' : required(env, 'ADMIN_PORTAL_URL'));
+  let portal;
+  try {
+    portal = new URL(portalOrigin(env));
+  } catch (error) {
+    if (error.message.includes('ADMIN_PORTAL_URL')) throw error;
+    throw new Error('Invalid ADMIN_PORTAL_URL');
+  }
   const local = ['localhost', '127.0.0.1'].includes(portal.hostname);
   if (portal.username || portal.password || portal.search || portal.hash || portal.pathname !== '/' ||
       (portal.protocol !== 'https:' && !(local && !production && portal.protocol === 'http:'))) {
     throw new Error('Invalid ADMIN_PORTAL_URL');
   }
-  const name = offline && !env.MAIL_FROM_NAME ? 'ACE' : required(env, 'MAIL_FROM_NAME');
+  const name = required(env, 'MAIL_FROM_NAME');
   if (/[\r\n]/.test(name)) throw new Error('Invalid MAIL_FROM_NAME');
-  const email = offline && !env.MAIL_FROM_EMAIL ? 'mock@example.test' : mailbox(required(env, 'MAIL_FROM_EMAIL'));
-  const recipients = mode === 'live' ? required(env, 'MAIL_ALLOWED_RECIPIENTS').trim() : '*';
+  const email = mailbox(required(env, 'MAIL_FROM_EMAIL'));
+  const recipients = mode === 'live' ? (env.MAIL_ALLOWED_RECIPIENTS?.trim() || '*') : '*';
   return {
     mode, secret, loginUrl: new URL('/login', portal).href,
-    apiKey: offline ? undefined : required(env, 'BREVO_API_KEY'),
+    apiKey: required(env, 'BREVO_API_KEY'),
     sender: { name, email }, replyTo: { email: mailbox(env.MAIL_REPLY_TO || email) },
     allowed: recipients === '*' ? null : new Set(recipients.split(',').map(item => mailbox(item.trim()))),
     timeout: number(env, 'MAIL_REQUEST_TIMEOUT_MS', 10000, 1000, 30000),

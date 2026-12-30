@@ -9,7 +9,7 @@ Use Node.js 22.13+ or a newer supported release, npm and MongoDB. In the backend
 - CLIENT_URL and ALLOWED_ORIGINS both accept a comma-separated list. Requests without an Origin header are accepted. Browser preflight returns 200 for allowed origins.
 - Configure CLOUDINARY_URL or CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET on the server. CLOUDINARY_URL takes precedence. Set CLOUDINARY_ASSET_FOLDER to the existing destination before enabling uploads. Without a folder the provider chooses its default. Text-only edits need no Cloudinary settings.
 - Automatic Sheets appends remain disabled. An explicit sync uses GOOGLE_SHEET_WEB_APP_URL. VITE_CONTACT_FORM_WEB_APP_URL is a temporary server-side compatibility fallback. Provision the new setting before removing the old one. CSV imports use GOOGLE_SHEET_CSV_URL with a local fallback at `src/scripts/sheet_data.csv`. Use HTTPS endpoints.
-- Admin invitations and password recovery default to local simulation. Production requires live mail. Follow the [Brevo setup and test guide](../docs/brevo-admin-mail.md) before deploying.
+- Admin invitations and password recovery default to live mail via Brevo (configure all required mail environment variables before starting).
 
 ## Request flow
 

@@ -4,7 +4,8 @@ import axios from 'axios';
 import { ArrowLeft, KeyRound, MailCheck, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/auth';
 import { requestCode, savePassword, verifyCode, type PasswordFlow } from '../api/auth';
-import { getPasswordCriteria, validatePassword } from '../utils/passwordValidation';
+import { getPasswordCriteria } from '../utils/passwordValidation';
+import { validatePasswordStepFields, type PasswordFieldErrors } from '../utils/formValidation';
 
 type Props = {
   mode: PasswordFlow | 'setup';
@@ -13,8 +14,15 @@ type Props = {
   onCancel?: () => void;
 };
 
-const input = 'mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-base text-white outline-none focus:border-amber-400 sm:text-sm';
+const baseInput = 'mt-2 w-full rounded-lg border bg-zinc-950 px-3 py-2.5 text-base text-white outline-none sm:text-sm';
+const inputClass = (hasError?: boolean) =>
+  `${baseInput} ${hasError ? 'border-rose-500/80 focus:border-rose-400' : 'border-zinc-700 focus:border-amber-400'}`;
 const link = 'min-h-10 text-xs font-medium text-amber-300 hover:underline disabled:text-zinc-500';
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return <p id={id} role="alert" className="mt-1.5 text-xs text-rose-400">{message}</p>;
+}
 
 export function PasswordForm({ mode, initialEmail = '', initialGrant = '', onCancel }: Props) {
   const { logout, user } = useAuth();
@@ -31,12 +39,17 @@ export function PasswordForm({ mode, initialEmail = '', initialGrant = '', onCan
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<PasswordFieldErrors>({});
 
   useEffect(() => {
     if (!remaining) return;
     const id = window.setTimeout(() => setRemaining(remaining - 1), 1000);
     return () => window.clearTimeout(id);
   }, [remaining]);
+
+  function clearFieldError(field: keyof PasswordFieldErrors) {
+    setFieldErrors(prev => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  }
 
   async function perform(action: () => Promise<void>) {
     if (busy) return;
@@ -58,23 +71,32 @@ export function PasswordForm({ mode, initialEmail = '', initialGrant = '', onCan
     setCode('');
     setDigits(result.digits);
     setRemaining(result.cooldown);
+    setFieldErrors({});
     setStep('verify');
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    const nextErrors = validatePasswordStepFields({
+      step, changing, current, email, code, digits, password, confirm
+    });
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError('');
+      return;
+    }
+    setFieldErrors({});
+
     void perform(async () => {
       if (step === 'request') return send();
       if (step === 'verify' && mode !== 'setup') {
         const result = await verifyCode(mode, email.trim(), code);
         setGrant(result);
         setCode('');
+        setFieldErrors({});
         setStep('save');
         return;
       }
-      const validation = validatePassword(password);
-      if (!validation.isValid) return setError(validation.message || 'Please check the password requirements.');
-      if (password !== confirm) return setError('Passwords do not match.');
       await savePassword(mode, grant, password);
       // Keep the sign-out and route transition together so ProtectedRoute cannot redirect first.
       startTransition(() => {
@@ -102,37 +124,70 @@ export function PasswordForm({ mode, initialEmail = '', initialGrant = '', onCan
         </div>
         <h1 className="text-xl font-semibold" aria-live="polite">{title}</h1>
         <p className="mt-2 mb-6 text-sm leading-relaxed break-words text-zinc-400">{description}</p>
-        <form onSubmit={submit} className="space-y-4 text-sm">
+        <form noValidate onSubmit={submit} className="space-y-4 text-sm">
           {step === 'request' && (changing ? (
-            <label className="block">Current password
-              <input className={input} type="password" autoComplete="current-password" required
-                value={current} onChange={event => setCurrent(event.target.value)} />
-            </label>
+            <div>
+              <label htmlFor="password-current" className="block">Current password</label>
+              <input id="password-current" className={inputClass(Boolean(fieldErrors.current))} type="password"
+                autoComplete="current-password" value={current}
+                aria-invalid={Boolean(fieldErrors.current)}
+                aria-describedby={fieldErrors.current ? 'password-current-error' : undefined}
+                onChange={event => { setCurrent(event.target.value); clearFieldError('current'); }} />
+              <FieldError id="password-current-error" message={fieldErrors.current} />
+            </div>
           ) : (
-            <label className="block">Email address
-              <input className={input} type="email" autoComplete="email" required
-                value={email} onChange={event => setEmail(event.target.value)} />
-            </label>
+            <div>
+              <label htmlFor="password-email" className="block">Email address</label>
+              <input id="password-email" className={inputClass(Boolean(fieldErrors.email))} type="email"
+                autoComplete="email" value={email}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'password-email-error' : undefined}
+                onChange={event => { setEmail(event.target.value); clearFieldError('email'); }} />
+              <FieldError id="password-email-error" message={fieldErrors.email} />
+            </div>
           ))}
           {step === 'verify' && (
             <div>
-              <label className="block">Verification code
-                <input className={input + ' text-center font-mono tracking-[0.35em] sm:text-xl'} type="text"
-                  inputMode="numeric" autoComplete="one-time-code" required minLength={digits} maxLength={digits}
-                  value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, digits))} />
-              </label>
+              <label htmlFor="password-code" className="block">Verification code</label>
+              <input id="password-code"
+                className={inputClass(Boolean(fieldErrors.code)) + ' text-center font-mono tracking-[0.35em] sm:text-xl'}
+                type="text" inputMode="numeric" autoComplete="one-time-code" value={code}
+                aria-invalid={Boolean(fieldErrors.code)}
+                aria-describedby={fieldErrors.code ? 'password-code-error' : undefined}
+                onChange={event => {
+                  setCode(event.target.value.replace(/\D/g, '').slice(0, digits));
+                  clearFieldError('code');
+                }} />
+              <FieldError id="password-code-error" message={fieldErrors.code} />
               <button type="button" className={link} disabled={busy || remaining > 0}
-                onClick={() => changing ? setStep('request') : void perform(send)}>
+                onClick={() => {
+                  setFieldErrors({});
+                  setError('');
+                  if (changing) setStep('request');
+                  else void perform(send);
+                }}>
                 {remaining > 0 ? 'Resend in ' + remaining + 's' : changing ? 'Confirm password to resend' : 'Resend code'}
               </button>
             </div>
           )}
           {step === 'save' && (
             <>
-              <label className="block">New password
-                <input className={input} type="password" autoComplete="new-password" required
-                  value={password} onChange={event => setPassword(event.target.value)} />
-              </label>
+              <div>
+                <label htmlFor="password-new" className="block">New password</label>
+                <input id="password-new" className={inputClass(Boolean(fieldErrors.password))} type="password"
+                  autoComplete="new-password" value={password}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'password-new-error' : undefined}
+                  onChange={event => {
+                    setPassword(event.target.value);
+                    setFieldErrors(prev => ({
+                      ...prev,
+                      password: undefined,
+                      confirm: prev.confirm === 'Passwords do not match.' ? undefined : prev.confirm
+                    }));
+                  }} />
+                <FieldError id="password-new-error" message={fieldErrors.password} />
+              </div>
               <ul className="grid grid-cols-2 gap-2 text-xs">
                 {getPasswordCriteria(password).map(rule => (
                   <li key={rule.id} className={rule.met ? 'text-emerald-300' : 'text-zinc-400'}>
@@ -140,10 +195,15 @@ export function PasswordForm({ mode, initialEmail = '', initialGrant = '', onCan
                   </li>
                 ))}
               </ul>
-              <label className="block">Confirm password
-                <input className={input} type="password" autoComplete="new-password" required
-                  value={confirm} onChange={event => setConfirm(event.target.value)} />
-              </label>
+              <div>
+                <label htmlFor="password-confirm" className="block">Confirm password</label>
+                <input id="password-confirm" className={inputClass(Boolean(fieldErrors.confirm))} type="password"
+                  autoComplete="new-password" value={confirm}
+                  aria-invalid={Boolean(fieldErrors.confirm)}
+                  aria-describedby={fieldErrors.confirm ? 'password-confirm-error' : undefined}
+                  onChange={event => { setConfirm(event.target.value); clearFieldError('confirm'); }} />
+                <FieldError id="password-confirm-error" message={fieldErrors.confirm} />
+              </div>
             </>
           )}
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

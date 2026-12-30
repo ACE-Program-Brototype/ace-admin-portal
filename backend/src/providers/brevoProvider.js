@@ -14,7 +14,6 @@ export function createBrevoProvider(settings, request = fetch) {
   const { mode, apiKey, sender, replyTo, timeout, allowed } = settings;
 
   async function sendEmail({ email, subject, htmlContent, textContent }) {
-    if (mode === 'mock') return { status: 'simulated' };
     if (allowed && !allowed.has(email.toLowerCase())) return { status: 'failed' };
 
     const body = { sender, replyTo, to: [{ email }], subject, htmlContent, textContent };

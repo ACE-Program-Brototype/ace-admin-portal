@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { Admin } from '../../src/models/Admin.js';
@@ -22,7 +22,16 @@ export async function localDatabase(t, beforeDrop = async () => {}) {
 
 export async function api(t, providers, settings = {}) {
   const credentials = { email: randomUUID() + '@example.test', password: randomUUID() };
-  const env = { ...settings, ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
+  const env = {
+    BREVO_API_KEY: 'fixture',
+    MAIL_FROM_NAME: 'ACE',
+    MAIL_FROM_EMAIL: 'sender@example.test',
+    ADMIN_PORTAL_URL: 'https://portal.example.test',
+    OTP_SECRET: randomBytes(32).toString('hex'),
+    ...settings,
+    ADMIN_EMAIL: credentials.email,
+    JWT_SECRET: randomUUID()
+  };
   const { createApp } = await import('../../src/app.js');
   const messages = [];
   const mailProvider = {

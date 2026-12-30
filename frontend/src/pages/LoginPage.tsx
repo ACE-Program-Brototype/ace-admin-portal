@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/auth';
 import { loginAdmin } from '../api/auth';
+import { validateLoginFields, type LoginFieldErrors } from '../utils/formValidation';
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
@@ -14,6 +15,7 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
 
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -30,14 +32,16 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    if (!email || !password) {
-      setError('Please enter both email and password.');
+    const nextErrors = validateLoginFields(email, password);
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
       return;
     }
+    setFieldErrors({});
 
     setIsLoading(true);
     try {
-      const response = await loginAdmin({ email, password });
+      const response = await loginAdmin({ email: email.trim(), password });
       if ('nextStep' in response) {
         setPassword('');
         setSetupGrant(response.grant);
@@ -62,7 +66,7 @@ export const LoginPage: React.FC = () => {
 
   if (step !== 'login') {
     return <PasswordForm mode={step} initialEmail={email} initialGrant={setupGrant}
-      onCancel={() => { setSetupGrant(''); setStep('login'); setError(null); }} />;
+      onCancel={() => { setSetupGrant(''); setStep('login'); setError(null); setFieldErrors({}); }} />;
   }
 
   return (
@@ -93,41 +97,64 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-medium text-zinc-300 mb-1.5">
                 Email
               </label>
               <input
+                id="login-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setFieldErrors(prev => ({ ...prev, email: undefined }));
+                }}
                 placeholder="name@ace.com"
                 autoComplete="email"
-                required
-                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
+                className={`w-full px-3 py-2 bg-zinc-950 border rounded-lg text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 transition ${
+                  fieldErrors.email
+                    ? 'border-rose-500/80 focus:border-rose-400 focus:ring-rose-500/30'
+                    : 'border-zinc-800 focus:border-zinc-500 focus:ring-zinc-500'
+                }`}
               />
+              {fieldErrors.email && (
+                <p id="login-email-error" role="alert" className="mt-1.5 text-xs text-rose-400">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-medium text-zinc-300">
+                <label htmlFor="login-password" className="block text-xs font-medium text-zinc-300">
                   Password
                 </label>
                 <button type="button" disabled={isLoading} className="text-xs text-amber-300 hover:underline"
-                  onClick={() => { setPassword(''); setStep('forgot'); }}>
+                  onClick={() => { setPassword(''); setError(null); setFieldErrors({}); setStep('forgot'); }}>
                   Forgot password?
                 </button>
               </div>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setFieldErrors(prev => ({ ...prev, password: undefined }));
+                  }}
                   placeholder="••••••••••••"
                   autoComplete="current-password"
-                  required
-                  className="w-full px-3 py-2 pr-10 bg-zinc-950 border border-zinc-800 rounded-lg text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition"
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+                  className={`w-full px-3 py-2 pr-10 bg-zinc-950 border rounded-lg text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 transition ${
+                    fieldErrors.password
+                      ? 'border-rose-500/80 focus:border-rose-400 focus:ring-rose-500/30'
+                      : 'border-zinc-800 focus:border-zinc-500 focus:ring-zinc-500'
+                  }`}
                 />
                 <button
                   type="button"
@@ -138,6 +165,11 @@ export const LoginPage: React.FC = () => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {fieldErrors.password && (
+                <p id="login-password-error" role="alert" className="mt-1.5 text-xs text-rose-400">
+                  {fieldErrors.password}
+                </p>
+              )}
             </div>
 
             <button

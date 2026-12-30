@@ -7,7 +7,6 @@ import { createBrevoProvider } from '../providers/brevoProvider.js';
 export async function checkMail(env, args, request) {
   const sandbox = args.length === 1 && args[0] === '--sandbox';
   const config = mailSettings(env);
-  if (sandbox && config.mode === 'mock') throw new Error('Configure Brevo in sandbox or live mode first.');
   // Validate the real deployment settings before restricting just this request to the sandbox.
   const transport = sandbox ? { ...config, mode: 'sandbox', allowed: null } : config;
   const live = transport.mode === 'live';
@@ -21,7 +20,6 @@ export async function checkMail(env, args, request) {
     textContent: 'This is an email delivery check. No account action is required.',
     htmlContent: '<p>This is an email delivery check. No account action is required.</p>'
   });
-  if (config.mode === 'mock') return 'Mock mode. No Brevo request or email sent.';
   if (result.status === 'simulated') return 'Brevo sandbox accepted the request. No email sent.';
   if (result.status === 'accepted') return 'Brevo accepted the message. Check the test inbox and delivery logs.';
   if (result.reason === 'ip_blocked') {

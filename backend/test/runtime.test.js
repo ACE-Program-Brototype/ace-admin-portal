@@ -8,11 +8,16 @@ import { errorHandler, publicError } from '../src/middleware/errorHandler.js';
 import { getAllowedOrigins } from '../src/config/corsOptions.js';
 import { authSettings, passwordRounds } from '../src/config/env.js';
 
+const mailEnv = {
+  BREVO_API_KEY: 'fixture', MAIL_FROM_NAME: 'ACE', MAIL_FROM_EMAIL: 'sender@example.test',
+  ADMIN_PORTAL_URL: 'https://portal.example.test', OTP_SECRET: 'a'.repeat(64)
+};
+
 test('deployment safeguards reject weak configuration and use only explicitly trusted proxies', () => {
   const env = { NODE_ENV: 'production', JWT_SECRET: 'short', ADMIN_EMAIL: 'root@example.test' };
   assert.throws(() => authSettings(env), /JWT_SECRET/);
   assert.throws(() => passwordRounds({ ...env, BCRYPT_SALT_ROUNDS: '5' }), /BCRYPT_SALT_ROUNDS/);
-  const appEnv = { ...env, NODE_ENV: 'test' };
+  const appEnv = { ...mailEnv, ...env, NODE_ENV: 'test' };
   assert.equal(createApp({ env: appEnv }).get('trust proxy'), false);
   assert.throws(() => createApp({ env: { ...appEnv, TRUSTED_PROXY_IPS: 'true' } }), /TRUSTED_PROXY_IPS/);
   const app = createApp({ env: { ...appEnv, TRUSTED_PROXY_IPS: '192.0.2.1, ::1' } });
@@ -23,7 +28,7 @@ test('deployment safeguards reject weak configuration and use only explicitly tr
 });
 
 test('startup, CORS, health, error response and idempotent shutdown', async t => {
-  const env = { ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'testing', CLIENT_URL: 'https://one.test/', ALLOWED_ORIGINS: ' https://one.test///,https://two.test, ' };
+  const env = { ...mailEnv, ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'testing', CLIENT_URL: 'https://one.test/', ALLOWED_ORIGINS: ' https://one.test///,https://two.test, ' };
   assert.equal(getAllowedOrigins(env).size, 2);
   assert.equal(getAllowedOrigins({}).size, 0);
   const calls = [];
@@ -79,7 +84,7 @@ test('production events and errors omit private metadata', () => {
 });
 
 test('injected repository errors reach the HTTP boundary once without leaking data', async t => {
-  const env = { ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'fixture' };
+  const env = { ...mailEnv, ADMIN_EMAIL: 'root@example.org', JWT_SECRET: 'fixture' };
   const app = createApp({ env, logRequests: false, providers: {
     admins: { async findForLogin() { throw new Error('PRIVATE'); } },
     credentials: { takeAttempt: async () => true }

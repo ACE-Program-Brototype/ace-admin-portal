@@ -31,7 +31,7 @@ test('restricted live mode refuses undeliverable invites before saving and keeps
   assert.equal(messages[0].email, account.email);
 });
 
-test('mock never sends, sandbox sets the Brevo message header, live honors its allowlist', async () => {
+test('sandbox sets the Brevo message header, live is the default and honors its allowlist', async () => {
   const settings = mailSettings(env);
   const mail = renderAdminMail(settings, account, 'invite', 'test-value');
   assert.match(mail.htmlContent, /&lt;Example&gt;/);
@@ -42,8 +42,10 @@ test('mock never sends, sandbox sets the Brevo message header, live honors its a
     calls.push({ url, headers: options.headers, body: JSON.parse(options.body) });
     return Response.json({ messageId: 'abc' }, { status: 201 });
   };
-  await createBrevoProvider(mailSettings({}), fake).sendEmail(mail);
-  assert.equal(calls.length, 0);
+  assert.throws(() => mailSettings({}), /OTP_SECRET/);
+  assert.throws(() => mailSettings({ ...env, MAIL_MODE: 'mock' }), /Invalid MAIL_MODE/);
+  const { MAIL_MODE: _mode, ...defaultModeEnv } = env;
+  assert.equal(mailSettings(defaultModeEnv).mode, 'live');
   const result = await createBrevoProvider(settings, fake).sendEmail(mail);
   assert.equal(result.status, 'simulated');
   assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
@@ -58,7 +60,15 @@ test('mock never sends, sandbox sets the Brevo message header, live honors its a
   assert.equal((await provider.sendEmail(mail)).status, 'accepted');
   assert.equal(calls.length, 2);
   assert.equal(calls[1].body.headers, undefined);
-  assert.throws(() => mailSettings({ ...env, MAIL_MODE: 'live' }), /ALLOWED/);
+  assert.equal(mailSettings({ ...env, MAIL_MODE: 'live' }).allowed, null);
+  assert.equal(mailSettings({ ...env, MAIL_MODE: 'live', MAIL_ALLOWED_RECIPIENTS: '  ' }).allowed, null);
+  assert.throws(() => mailSettings({ ...env, MAIL_MODE: 'live', MAIL_ALLOWED_RECIPIENTS: 'invalid' }), /Invalid mail address/);
+  const { ADMIN_PORTAL_URL: _portal, ...withoutPortal } = env;
+  assert.equal(mailSettings({ ...withoutPortal, CLIENT_URL: 'https://portal.example.test/' }).loginUrl, 'https://portal.example.test/login');
+  assert.throws(() => mailSettings({ ...withoutPortal, CLIENT_URL: 'https://one.test,https://two.test' }), /ADMIN_PORTAL_URL/);
+  const localMail = renderAdminMail(mailSettings({ ...env, ADMIN_PORTAL_URL: 'http://localhost:5173' }), account, 'invite', 'test-value');
+  assert.match(localMail.htmlContent, /href="http:\/\/localhost:5173\/login">Open ACE Admin Portal</);
+  assert.throws(() => mailSettings({ ...env, NODE_ENV: 'production', MAIL_MODE: 'live', ADMIN_PORTAL_URL: 'http://localhost:5173' }), /ADMIN_PORTAL_URL/);
   assert.throws(() => mailSettings({ ...env, BREVO_API_KEY: '' }), /API_KEY/);
   assert.throws(() => mailSettings({ ...env, JWT_SECRET: env.OTP_SECRET }), /OTP_SECRET/);
 });
@@ -95,7 +105,7 @@ test('sandbox diagnostic on a live deployment only sends a drop request and reda
   assert.deepEqual(payload.to, [{ email: 'test@example.org' }]);
   assert.equal(live.MAIL_MODE, 'live');
   await assert.rejects(checkMail(live, ['--sandbox', '--send'], blocked), /exactly one/);
-  await assert.rejects(checkMail({}, ['--sandbox'], blocked), /Configure Brevo/);
+  await assert.rejects(checkMail({}, ['--sandbox'], blocked), /OTP_SECRET/);
 });
 
 test('concurrent workers claim once, back off on rejection and never replay an ambiguous result', async t => {
@@ -130,7 +140,8 @@ test('diagnostic sends live only with explicit opt-in and one named test recipie
   await assert.rejects(checkMail(live, [], fake), /--send/);
   await assert.rejects(checkMail({ ...live, MAIL_ALLOWED_RECIPIENTS: '*' }, ['--send'], fake), /exactly one/);
   await assert.rejects(checkMail(env, ['--send'], fake), /only in live/);
-  assert.match(await checkMail({}, [], fake), /Mock/);
+  await assert.rejects(checkMail({}, [], fake), /OTP_SECRET/);
+  await assert.rejects(checkMail({ ...env, MAIL_MODE: 'mock' }, [], fake), /Invalid MAIL_MODE/);
   assert.equal(calls, 0);
   assert.match(await checkMail(env, [], fake), /sandbox/);
   assert.match(await checkMail(live, ['--send'], fake), /accepted/);
