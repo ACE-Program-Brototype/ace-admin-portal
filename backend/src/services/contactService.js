@@ -1,4 +1,5 @@
 import { HttpError, assertId } from '../utils/http.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 import { parseContactList } from '../validators/contact.js';
 import { formatSubmission, initialHistoryEntry } from '../presenters/contact.js';
 import { summarizeContactStats } from '../policies/contactStats.js';
@@ -25,7 +26,7 @@ export function createContactService(contacts, clock = () => new Date()) {
   async function getContact(id) {
     assertId(id, 'Invalid submission ID format');
     const submission = await contacts.findById(id);
-    if (!submission) throw new HttpError(404, 'Contact submission not found');
+    if (!submission) throw new HttpError(HTTP_STATUS.NOT_FOUND, 'Contact submission not found');
     return formatSubmission(submission);
   }
 
@@ -33,7 +34,7 @@ export function createContactService(contacts, clock = () => new Date()) {
     assertId(id, 'Invalid submission ID format');
     const command = parseLifecycleRequest(body, query);
     const edit = await contacts.prepareLifecycleEdit(id);
-    if (!edit) throw new HttpError(404, 'Contact enquiry not found');
+    if (!edit) throw new HttpError(HTTP_STATUS.NOT_FOUND, 'Contact enquiry not found');
     const { row } = edit;
     const previous = row.status || 'ENQUIRED';
     assertTransition(previous, command.status, command.override);

@@ -1,4 +1,5 @@
 import { HttpError, assertId } from '../utils/http.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 import { StudentWriteError } from '../utils/studentWriteError.js';
 import { parseStudentList, parseStudentFields } from '../validators/student.js';
 import { logger } from '../utils/logger.js';
@@ -17,16 +18,16 @@ export function createStudentService(students, photos) {
     if (id) assertId(id, 'Invalid student identifier.');
     const fields = parseStudentFields(body, file);
     const edit = id ? await students.prepareUpdate(id, fields) : students.prepareCreate(fields);
-    if (!edit) throw new HttpError(404, 'Student not found.');
+    if (!edit) throw new HttpError(HTTP_STATUS.NOT_FOUND, 'Student not found.');
     let uploaded;
     try {
       if (file) {
         await edit.validate();
-        if (!photos.configured()) throw new HttpError(503, 'Photo uploads are not configured yet.');
+        if (!photos.configured()) throw new HttpError(HTTP_STATUS.SERVICE_UNAVAILABLE, 'Photo uploads are not configured yet.');
         try {
           uploaded = await photos.upload(file);
         } catch {
-          throw new HttpError(502, 'Photo upload failed. Please try again.');
+          throw new HttpError(HTTP_STATUS.BAD_GATEWAY, 'Photo upload failed. Please try again.');
         }
       }
       return await edit.commit(uploaded);
@@ -42,9 +43,9 @@ export function createStudentService(students, photos) {
       }
       if (error.duplicate) {
         if (error.field !== 'aceId') throw error.cause;
-        throw new HttpError(409, 'This ACE ID is already assigned.');
+        throw new HttpError(HTTP_STATUS.CONFLICT, 'This ACE ID is already assigned.');
       }
-      throw new HttpError(400, error.field === 'aceId'
+      throw new HttpError(HTTP_STATUS.BAD_REQUEST, error.field === 'aceId'
         ? 'Enter an ACE ID from ACE100 to ACE999.' : 'Invalid or missing ' + error.field + '.');
     }
   }

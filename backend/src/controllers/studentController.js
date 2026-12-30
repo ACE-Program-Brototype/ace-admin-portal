@@ -1,3 +1,5 @@
+import { HTTP_STATUS } from '../constants/statusCodes.js';
+
 export function studentController(service) {
   return {
     async listStudents(req, res) {
@@ -5,7 +7,7 @@ export function studentController(service) {
     },
     async createStudent(req, res) {
       const id = await service.persistStudent(null, req.body, req.file);
-      res.status(201).json({ success: true, id });
+      res.status(HTTP_STATUS.CREATED).json({ success: true, id });
     },
     async updateStudent(req, res) {
       const id = await service.persistStudent(req.params.id, req.body, req.file);

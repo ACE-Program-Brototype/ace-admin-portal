@@ -1,3 +1,5 @@
+import { HTTP_STATUS } from '../constants/statusCodes.js';
+
 export class HttpError extends Error {
   constructor(status, message, errors) {
     super(message);
@@ -11,5 +13,5 @@ export function asyncHandler(handler) {
 }
 
 export function assertId(id, message) {
-  if (!/^[a-f\d]{24}$/i.test(id)) throw new HttpError(400, message);
+  if (!/^[a-f\d]{24}$/i.test(id)) throw new HttpError(HTTP_STATUS.BAD_REQUEST, message);
 }
