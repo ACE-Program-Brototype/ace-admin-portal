@@ -1,19 +1,28 @@
 import { Project } from '../models/Project.js';
-import { createProjectSchema } from '../schemas/projectSchema.js';
+import { createProjectSchema, updateProjectSchema } from '../schemas/projectSchema.js';
 import { hasCloudinaryConfig } from '../services/cloudinaryImages.js';
 import { discardProjectImages, uploadProjectImages } from '../services/projectImages.js';
 import { HTTP_STATUS } from '../constants/statusCodes.js';
 
+function invalidProjectInput(res, error) {
+  const [issue] = error.issues;
+  const field = issue.path.join('.');
+  return res.status(HTTP_STATUS.BAD_REQUEST).json({
+    success: false,
+    message: field ? `${field}: ${issue.message}` : issue.message
+  });
+}
+
+async function discardRejectedUpload(uploaded, error) {
+  // Preserve uploads when the database write may have succeeded.
+  if (uploaded && (error.name === 'ValidationError' || [11000, 121].includes(error.code))) {
+    await discardProjectImages(uploaded.publicIds);
+  }
+}
+
 export async function createProject(req, res, next) {
   const input = createProjectSchema.safeParse(req.body ?? {});
-  if (!input.success) {
-    const [issue] = input.error.issues;
-    const field = issue.path.join('.');
-    return res.status(HTTP_STATUS.BAD_REQUEST).json({
-      success: false,
-      message: field ? `${field}: ${issue.message}` : issue.message
-    });
-  }
+  if (!input.success) return invalidProjectInput(res, input.error);
 
   if (!req.files?.coverImage?.length) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
@@ -42,13 +51,105 @@ export async function createProject(req, res, next) {
 
     await project.save();
   } catch (error) {
-    // Keep uploads if the result of the write is unknown.
-    if (uploaded && (error.name === 'ValidationError' || [11000, 121].includes(error.code))) {
-      await discardProjectImages(uploaded.publicIds);
-    }
+    await discardRejectedUpload(uploaded, error);
     return next(error);
   }
   res.status(HTTP_STATUS.CREATED).json({ success: true, data: project });
+}
+
+export async function updateProject(req, res, next) {
+  // Upload middleware checks the files before this handler validates the submitted fields.
+  const input = updateProjectSchema.safeParse(req.body ?? {});
+  if (!input.success) return invalidProjectInput(res, input.error);
+
+  const { removeScreenshotIds, ...changes } = input.data;
+  const replaceCover = Boolean(req.files?.coverImage?.length);
+  const newScreenshotCount = req.files?.screenshots?.length ?? 0;
+  const editScreenshots = removeScreenshotIds !== undefined;
+
+  const filter = {
+    _id: req.params.id,
+    studentId: req.student.id,
+    is_deleted: { $ne: true }
+  };
+  let uploaded;
+
+  try {
+    const project = await Project.findOne(filter);
+    if (!project) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Project not found.' });
+    }
+    const previousScreenshots = project.screenshots ?? [];
+    // Supplying removeScreenshotIds enables individual removals and additions. An empty list keeps every existing screenshot.
+    // Older requests that send only new screenshots replace the whole gallery.
+    const removedIds = new Set(removeScreenshotIds?.map(id => id.toLowerCase()));
+    const keptScreenshots = editScreenshots
+      ? previousScreenshots.filter(image => !removedIds.has(String(image?._id)))
+      : [];
+    const updateScreenshots = newScreenshotCount > 0 ||
+      (editScreenshots && keptScreenshots.length !== previousScreenshots.length);
+    // Check the final gallery before uploading any files.
+    if (updateScreenshots && keptScreenshots.length + newScreenshotCount > 5) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: 'A project can have up to five screenshots.'
+      });
+    }
+    if (replaceCover || newScreenshotCount) {
+      if (!hasCloudinaryConfig()) {
+        return res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({ success: false, message: 'Project image uploads are not configured yet.' });
+      }
+      try {
+        uploaded = await uploadProjectImages(req.files);
+      } catch {
+        return res.status(HTTP_STATUS.BAD_GATEWAY).json({ success: false, message: 'Project image upload failed. Please try again.' });
+      }
+    }
+
+    if (uploaded?.coverImage) {
+      changes.coverImageUrl = uploaded.coverImage.url;
+      changes.coverImagePublicId = uploaded.coverImage.publicId;
+    }
+    if (updateScreenshots) {
+      changes.screenshots = [...keptScreenshots, ...(uploaded?.screenshots ?? [])];
+    }
+    if (!Object.keys(changes).length) return res.json({ success: true, data: project });
+
+    // Write against the version read before uploading so a concurrent edit cannot be overwritten.
+    const data = await Project.findOneAndUpdate(
+      { ...filter, __v: project.__v ?? null },
+      { $set: { ...changes, __v: (project.__v ?? 0) + 1 } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!data) {
+      // The write matched no project, so these new uploads can be safely discarded.
+      if (uploaded) await discardProjectImages(uploaded.publicIds);
+      if (!await Project.exists(filter)) {
+        return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Project not found.' });
+      }
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: 'This project changed while you were saving. Please try again.'
+      });
+    }
+
+    // After saving, discard previously managed images that the project no longer references.
+    if (replaceCover || updateScreenshots) {
+      const previousImages = [
+        replaceCover ? project.coverImagePublicId : undefined,
+        ...(updateScreenshots ? previousScreenshots.map(image => image?.publicId) : [])
+      ];
+      const currentImages = new Set([data.coverImagePublicId, ...(data.screenshots ?? []).map(image => image?.publicId)]);
+      const replacedImages = [...new Set(previousImages)]
+        .filter(id => id?.startsWith('ace/projects/') && !currentImages.has(id));
+      if (replacedImages.length) await discardProjectImages(replacedImages);
+    }
+
+    return res.json({ success: true, data });
+  } catch (error) {
+    await discardRejectedUpload(uploaded, error);
+    return next(error);
+  }
 }
 
 export async function listProjects(req, res, next) {
