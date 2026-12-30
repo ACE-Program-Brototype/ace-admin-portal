@@ -71,6 +71,9 @@ test('sandbox sets the Brevo message header, live is the default and honors its 
   assert.throws(() => mailSettings({ ...env, NODE_ENV: 'production', MAIL_MODE: 'live', ADMIN_PORTAL_URL: 'http://localhost:5173' }), /ADMIN_PORTAL_URL/);
   assert.throws(() => mailSettings({ ...env, BREVO_API_KEY: '' }), /API_KEY/);
   assert.throws(() => mailSettings({ ...env, JWT_SECRET: env.OTP_SECRET }), /OTP_SECRET/);
+  assert.equal(mailSettings(env).rateLimitWindowMinutes, 15);
+  assert.equal(mailSettings({ ...env, RATE_LIMIT_WINDOW_MINUTES: '30' }).rateLimitWindowMinutes, 30);
+  assert.throws(() => mailSettings({ ...env, RATE_LIMIT_WINDOW_MINUTES: '0' }), /RATE_LIMIT_WINDOW_MINUTES/);
 });
 
 test('provider never returns raw response or exception details', async () => {

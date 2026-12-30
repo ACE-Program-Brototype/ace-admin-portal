@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/http.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 import { submissionDateRange } from '../utils/submissionDateRange.js';
 import { ENQUIRY_STATUSES } from '../policies/enquiry.js';
 
@@ -100,7 +101,7 @@ export function parseContactForm(body = {}) {
     errors.message = 'Message cannot exceed 2000 characters';
   }
 
-  if (Object.keys(errors).length) throw new HttpError(400, Object.values(errors)[0], errors);
+  if (Object.keys(errors).length) throw new HttpError(HTTP_STATUS.BAD_REQUEST, Object.values(errors)[0], errors);
   return { name, email, phone, isBrototypeStudent, batchNumber, domain, message };
 }
 
@@ -127,7 +128,7 @@ export function parseContactList(query) {
   if (['no', 'general'].includes(category)) criteria.isBrototypeStudent = 'no';
   if (startDate || endDate) {
     criteria.range = submissionDateRange(startDate, endDate);
-    if (!criteria.range) throw new HttpError(400, 'Invalid submission date range');
+    if (!criteria.range) throw new HttpError(HTTP_STATUS.BAD_REQUEST, 'Invalid submission date range');
   }
   return criteria;
 }

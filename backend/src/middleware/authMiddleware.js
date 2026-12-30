@@ -1,4 +1,5 @@
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export function authMiddleware(auth, access) {
   const protectAdmin = asyncHandler(async (req, res, next) => {
@@ -9,9 +10,9 @@ export function authMiddleware(auth, access) {
   });
 
   function requireSuperAdmin(req, res, next) {
-    if (!req.user) throw new HttpError(401, 'Authentication required.');
+    if (!req.user) throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Authentication required.');
     if (!access.isSuperAdmin(req.user)) {
-      throw new HttpError(403, 'Access denied: Super Administrator privileges are required for this action.');
+      throw new HttpError(HTTP_STATUS.FORBIDDEN, 'Access denied: Super Administrator privileges are required for this action.');
     }
     next();
   }

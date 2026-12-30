@@ -1,8 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export function passwordController(service) {
   function queued(res) {
-    res.status(202).json({
+    res.status(HTTP_STATUS.ACCEPTED).json({
       success: true, message: 'If eligible, a code will be sent to the registered email.',
       cooldown: service.cooldown, digits: service.digits
     });
@@ -21,7 +22,7 @@ export function passwordController(service) {
   return {
     async resend(req, res) {
       await service.resend(req.params.id, req.ip);
-      res.status(202).json({ success: true, message: 'Invitation queued.' });
+      res.status(HTTP_STATUS.ACCEPTED).json({ success: true, message: 'Invitation queued.' });
     },
     async forgot(req, res) {
       // Keep ordinary database latency differences out of public recovery responses.

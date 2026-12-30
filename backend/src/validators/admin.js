@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/http.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export const validateAdminPassword = (password) => {
   if (!password || typeof password !== 'string') {
@@ -27,14 +28,14 @@ export const validateAdminPassword = (password) => {
 
 export function checkPassword(password) {
   const result = validateAdminPassword(password);
-  if (!result.isValid) throw new HttpError(400, result.message);
+  if (!result.isValid) throw new HttpError(HTTP_STATUS.BAD_REQUEST, result.message);
 }
 
 export function normalizeEmail(value) {
-  if (typeof value !== 'string' || !value.trim()) throw new HttpError(400, 'Email address is required');
+  if (typeof value !== 'string' || !value.trim()) throw new HttpError(HTTP_STATUS.BAD_REQUEST, 'Email address is required');
   const email = value.trim().toLowerCase();
   if (email.length > 254 || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
-    throw new HttpError(400, 'Please provide a valid email address');
+    throw new HttpError(HTTP_STATUS.BAD_REQUEST, 'Please provide a valid email address');
   }
   return email;
 }

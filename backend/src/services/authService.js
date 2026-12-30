@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/http.js';
+import { HTTP_STATUS } from '../constants/statusCodes.js';
 
 export function createAuthService(admins, tokens, access, passwords) {
   function profile(account) {
@@ -9,7 +10,7 @@ export function createAuthService(admins, tokens, access, passwords) {
 
   async function login({ email, password } = {}, ip) {
     if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
-      throw new HttpError(400, 'Please provide both email and password');
+      throw new HttpError(HTTP_STATUS.BAD_REQUEST, 'Please provide both email and password');
     }
     const identity = email.trim().toLowerCase();
     await passwords.checkLoginLimit(identity, ip);
@@ -19,10 +20,10 @@ export function createAuthService(admins, tokens, access, passwords) {
       return { nextStep: 'SET_PASSWORD', ...setup };
     }
     if (!record || !await record.matchesPassword(password)) {
-      throw new HttpError(401, 'Invalid email or password');
+      throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Invalid email or password');
     }
     if (record.account.isBlocked) {
-      throw new HttpError(403, 'Your administrator account has been blocked. Please contact the Super Administrator.');
+      throw new HttpError(HTTP_STATUS.FORBIDDEN, 'Your administrator account has been blocked. Please contact the Super Administrator.');
     }
     const data = profile(record.account);
     const { id, role, isSuperAdmin } = data;
@@ -31,26 +32,26 @@ export function createAuthService(admins, tokens, access, passwords) {
   }
 
   async function authenticate(token) {
-    if (!token) throw new HttpError(401, 'Access denied. No authentication token provided.');
+    if (!token) throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Access denied. No authentication token provided.');
     let claims;
     try {
       claims = tokens.verify(token);
     } catch {
-      throw new HttpError(401, 'Invalid or expired authentication token.');
+      throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Invalid or expired authentication token.');
     }
     // A repository outage must not be treated as an expired login.
     const account = await admins.findSession(claims.id);
-    if (!account) throw new HttpError(401, 'Invalid token: Admin account does not exist.');
-    if (account.isBlocked) throw new HttpError(403, 'Your administrator account has been blocked.');
+    if (!account) throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Invalid token: Admin account does not exist.');
+    if (account.isBlocked) throw new HttpError(HTTP_STATUS.FORBIDDEN, 'Your administrator account has been blocked.');
     if (account.accountStatus === 'pending' || (claims.version ?? 0) !== account.version) {
-      throw new HttpError(401, 'Please sign in again.');
+      throw new HttpError(HTTP_STATUS.UNAUTHORIZED, 'Please sign in again.');
     }
     return { ...account, id: String(account._id) };
   }
 
   async function getProfile(id) {
     const account = await admins.findById(id);
-    if (!account) throw new HttpError(404, 'Admin account not found');
+    if (!account) throw new HttpError(HTTP_STATUS.NOT_FOUND, 'Admin account not found');
     return profile(account);
   }
 

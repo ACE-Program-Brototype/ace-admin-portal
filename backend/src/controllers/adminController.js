@@ -1,3 +1,5 @@
+import { HTTP_STATUS } from '../constants/statusCodes.js';
+
 function summary({ _id, name, email, phone, role, isBlocked }) {
   return { id: _id, _id, name, email, phone, role, isBlocked: Boolean(isBlocked) };
 }
@@ -9,7 +11,7 @@ export function adminController(service) {
     },
     async createAdmin(req, res) {
       const admin = await service.createAdmin(req.body);
-      res.status(201).json({
+      res.status(HTTP_STATUS.CREATED).json({
         success: true, message: 'Administrator created successfully',
         data: { ...summary(admin), accountStatus: admin.accountStatus, invitationStatus: admin.invitationStatus,
           isSuperAdmin: false, createdAt: admin.createdAt }

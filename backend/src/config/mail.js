@@ -55,6 +55,7 @@ export function mailSettings(env) {
     attempts: number(env, 'OTP_MAX_ATTEMPTS', 5, 1, 10),
     cooldown: number(env, 'OTP_RESEND_COOLDOWN_SECONDS', 60, 15, 600),
     grantMinutes: number(env, 'PASSWORD_GRANT_EXPIRY_MINUTES', 5, 1, 15),
-    inviteHours: number(env, 'ADMIN_INVITE_EXPIRY_HOURS', 24, 1, 72)
+    inviteHours: number(env, 'ADMIN_INVITE_EXPIRY_HOURS', 24, 1, 72),
+    rateLimitWindowMinutes: number(env, 'RATE_LIMIT_WINDOW_MINUTES', 15, 1, 60)
   };
 }

@@ -1,6 +1,6 @@
 import { logger } from '../utils/logger.js';
 
-const minute = 60000;
+const MS_PER_MINUTE = 60_000;
 
 export function createMailWorker(repository, mail, settings, now = Date.now) {
   let timer;
@@ -41,7 +41,7 @@ export function createMailWorker(repository, mail, settings, now = Date.now) {
       return true;
     }
     const otp = ['forgot', 'change'].includes(job.purpose);
-    job.deadline = job.createdAt + (otp ? settings.otpMinutes * minute : 60 * minute);
+    job.deadline = job.createdAt + (otp ? settings.otpMinutes * MS_PER_MINUTE : 60 * MS_PER_MINUTE);
     if (job.mode !== settings.mode || job.deadline <= time || account.isBlocked ||
         account.pending !== (job.purpose === 'invite')) {
       job.status = 'failed';
@@ -52,7 +52,7 @@ export function createMailWorker(repository, mail, settings, now = Date.now) {
 
     job.attempts++;
     job.status = 'sending';
-    job.nextAt = time + settings.timeout + minute;
+    job.nextAt = time + settings.timeout + MS_PER_MINUTE;
     const value = mail.issue(account, job, time);
     if (!await account.commit()) return true;
     const result = await mail.send(account, job, value);

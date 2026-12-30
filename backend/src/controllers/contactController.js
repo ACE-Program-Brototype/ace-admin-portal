@@ -1,3 +1,5 @@
+import { HTTP_STATUS } from '../constants/statusCodes.js';
+
 const duplicateMessage =
   "Thank you for reaching out to us! It appears we have already received an enquiry " +
   "from you, and our team is actively reviewing your submission. We truly appreciate " +
@@ -8,7 +10,7 @@ export function contactController(service) {
     async submitContactForm(req, res) {
       const result = await service.submitContact(req.body);
       if (result.duplicate) return res.json({ success: true, duplicate: true, message: duplicateMessage });
-      res.status(201).json({ success: true, message: 'Contact form submitted successfully', data: result.data });
+      res.status(HTTP_STATUS.CREATED).json({ success: true, message: 'Contact form submitted successfully', data: result.data });
     },
     async getContactSubmissions(req, res) {
       res.json({ success: true, ...await service.listContacts(req.query) });
