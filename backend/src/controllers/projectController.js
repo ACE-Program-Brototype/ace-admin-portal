@@ -62,16 +62,27 @@ export async function updateProject(req, res, next) {
   const input = updateProjectSchema.safeParse(req.body ?? {});
   if (!input.success) return invalidProjectInput(res, input.error);
 
-  const { removeScreenshotIds, ...changes } = input.data;
+  const { removeScreenshotIds, expectedVersion, ...changes } = input.data;
   const replaceCover = Boolean(req.files?.coverImage?.length);
   const newScreenshotCount = req.files?.screenshots?.length ?? 0;
-  const editScreenshots = removeScreenshotIds !== undefined;
+  const removedIds = new Set(removeScreenshotIds?.map(id => id.toLowerCase()));
+  const updateScreenshots = newScreenshotCount > 0 || removedIds.size > 0;
+  if (updateScreenshots && expectedVersion === undefined) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: 'Screenshot edits require the project version.'
+    });
+  }
 
   const filter = {
     _id: req.params.id,
     studentId: req.student.id,
     is_deleted: { $ne: true }
   };
+  const conflict = () => res.status(HTTP_STATUS.CONFLICT).json({
+    success: false,
+    message: 'This project changed. Reload the project before saving your edits.'
+  });
   let uploaded;
 
   try {
@@ -79,15 +90,16 @@ export async function updateProject(req, res, next) {
     if (!project) {
       return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Project not found.' });
     }
+    if (updateScreenshots && (project.__v ?? 0) !== expectedVersion) return conflict();
+
     const previousScreenshots = project.screenshots ?? [];
-    // Supplying removeScreenshotIds enables individual removals and additions. An empty list keeps every existing screenshot.
-    // Older requests that send only new screenshots replace the whole gallery.
-    const removedIds = new Set(removeScreenshotIds?.map(id => id.toLowerCase()));
-    const keptScreenshots = editScreenshots
-      ? previousScreenshots.filter(image => !removedIds.has(String(image?._id)))
-      : [];
-    const updateScreenshots = newScreenshotCount > 0 ||
-      (editScreenshots && keptScreenshots.length !== previousScreenshots.length);
+    const keptScreenshots = previousScreenshots.filter(image => !removedIds.has(String(image?._id)));
+    if (previousScreenshots.length - keptScreenshots.length !== removedIds.size) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: 'One or more screenshots could not be found on this project.'
+      });
+    }
     // Check the final gallery before uploading any files.
     if (updateScreenshots && keptScreenshots.length + newScreenshotCount > 5) {
       return res.status(HTTP_STATUS.BAD_REQUEST).json({
@@ -115,7 +127,7 @@ export async function updateProject(req, res, next) {
     }
     if (!Object.keys(changes).length) return res.json({ success: true, data: project });
 
-    // Write against the version read before uploading so a concurrent edit cannot be overwritten.
+    // Check the version again during the write in case another edit saved while files were uploading.
     const data = await Project.findOneAndUpdate(
       { ...filter, __v: project.__v ?? null },
       { $set: { ...changes, __v: (project.__v ?? 0) + 1 } },
@@ -127,10 +139,7 @@ export async function updateProject(req, res, next) {
       if (!await Project.exists(filter)) {
         return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: 'Project not found.' });
       }
-      return res.status(HTTP_STATUS.CONFLICT).json({
-        success: false,
-        message: 'This project changed while you were saving. Please try again.'
-      });
+      return conflict();
     }
 
     // After saving, discard previously managed images that the project no longer references.

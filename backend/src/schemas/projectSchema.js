@@ -36,5 +36,9 @@ export const updateProjectSchema = createProjectSchema.extend({
   github: editableLink,
   liveLink: editableLink,
   explanationLink: editableLink,
-  removeScreenshotIds: screenshotIds
+  removeScreenshotIds: screenshotIds,
+  expectedVersion: z.union([
+    z.number(),
+    z.string().regex(/^(0|[1-9]\d*)$/).transform(Number)
+  ]).pipe(z.number().int().nonnegative())
 }).partial().strict();
