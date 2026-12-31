@@ -4,6 +4,7 @@ import {
   deleteProject,
   getProject,
   listProjects,
+  updateProject,
 } from "../controllers/projectController.js";
 import { protectStudent } from "../middleware/studentAuthMiddleware.js";
 import { receiveProjectImages } from "../middleware/projectImages.js";
@@ -20,6 +21,7 @@ router
 router
   .route("/:id")
   .get(getProject)
+  .patch(receiveProjectImages, updateProject)
   .delete(deleteProject);
 
 export default router;
