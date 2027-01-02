@@ -1,9 +1,9 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import mongoose from 'mongoose';
-import { connectDB, getDatabaseName } from '../config/db.js';
-import { findStudentByAceIdOrEmail, createStudent } from '../repositories/studentRepository.js';
+import { connectDB, disconnectDB } from '../config/db.js';
+import { getDatabaseName } from '../config/env.js';
+import { studentRepository } from '../repositories/studentRepository.js';
 import { hashPassword } from '../utils/password.js';
 import { logger } from '../utils/logger.js';
 
@@ -36,8 +36,8 @@ export const seedStudents = async () => {
     );
   }
 
-  await connectDB();
-  if (!mongoose.connection.readyState) {
+  const client = await connectDB();
+  if (!client?.connection?.readyState) {
     throw new Error('[Seed Students] MongoDB connection is not available.');
   }
 
@@ -46,15 +46,13 @@ export const seedStudents = async () => {
 
   for (const item of dummyStudents) {
     const normalizedEmail = item.email.trim().toLowerCase();
-    const existing = await findStudentByAceIdOrEmail({
+    const existing = await studentRepository.findByAceIdOrEmail({
       aceId: item.aceId,
       email: normalizedEmail
     });
 
     if (existing) {
-      logger.warn(
-        `[Seed Students] Skipped ${item.aceId} / ${normalizedEmail} (already exists as ${existing.aceId || existing._id})`
-      );
+      logger.warn('Skipped existing student seed record');
       skippedCount++;
       continue;
     }
@@ -71,29 +69,25 @@ export const seedStudents = async () => {
       payload.password = await hashPassword(testStudentPassword);
     }
 
-    const created = await createStudent(payload);
-    logger.success(
-      `[Seed Students] Created ${created.aceId} (${created.email}) - password ${item.hasPassword ? 'set' : 'not set'}`
-    );
+    await studentRepository.create(payload);
+    logger.success('Created student seed record');
     insertedCount++;
   }
 
-  logger.info(
-    `[Seed Students] Done on "${mongoose.connection.name}": ${insertedCount} inserted, ${skippedCount} skipped.`
-  );
+  logger.info('Seed students finished', { count: insertedCount });
 
-  return { insertedCount, skippedCount, database: mongoose.connection.name };
+  return { insertedCount, skippedCount, database: client.connection.name };
 };
 
 if (process.argv[1] && process.argv[1].endsWith('seedStudents.js')) {
   seedStudents()
     .then(async () => {
-      await mongoose.disconnect();
+      await disconnectDB();
       process.exit(0);
     })
     .catch(async (err) => {
       logger.error(`[Seed Students] Failed: ${err.message}`);
-      await mongoose.disconnect().catch(() => {});
+      await disconnectDB().catch(() => {});
       process.exit(1);
     });
 }

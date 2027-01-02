@@ -1,29 +1,16 @@
 import { Router } from 'express';
-import { protectAdmin, requireSuperAdmin } from '../middleware/authMiddleware.js';
-import {
-  getAdmins,
-  createAdmin,
-  getAdminById,
-  updateAdmin,
-  toggleBlockAdmin,
-  deleteAdmin
-} from '../controllers/adminController.js';
+import { asyncHandler } from '../utils/http.js';
 
-const router = Router();
-
-// Restrict all admin management routes to authenticated Super Admins
-router.use(protectAdmin, requireSuperAdmin);
-
-router.route('/')
-  .get(getAdmins)
-  .post(createAdmin);
-
-router.route('/:id')
-  .get(getAdminById)
-  .put(updateAdmin)
-  .delete(deleteAdmin);
-
-router.patch('/:id/toggle-block', toggleBlockAdmin);
-
-export default router;
-
+export function adminRoutes(controller, { protectAdmin, requireSuperAdmin }) {
+  const router = Router();
+  router.use(protectAdmin, requireSuperAdmin);
+  router.route('/')
+    .get(asyncHandler(controller.getAdmins))
+    .post(asyncHandler(controller.createAdmin));
+  router.route('/:id')
+    .get(asyncHandler(controller.getAdminById))
+    .put(asyncHandler(controller.updateAdmin))
+    .delete(asyncHandler(controller.deleteAdmin));
+  router.patch('/:id/toggle-block', asyncHandler(controller.toggleBlockAdmin));
+  return router;
+}
