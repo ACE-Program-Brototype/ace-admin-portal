@@ -8,6 +8,9 @@ export const AdminLayout: React.FC = () => {
   const location = useLocation();
 
   const getPageMeta = () => {
+    if (location.pathname === '/change-password') {
+      return { title: 'Change password', subtitle: 'Account' };
+    }
     if (location.pathname === '/students') {
       return { title: 'ACE Students', subtitle: 'Roster' };
     }
@@ -44,4 +47,3 @@ export const AdminLayout: React.FC = () => {
     </div>
   );
 };
-

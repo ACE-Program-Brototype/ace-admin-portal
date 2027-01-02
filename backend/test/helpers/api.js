@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { Admin } from '../../src/models/Admin.js';
@@ -20,11 +20,34 @@ export async function localDatabase(t, beforeDrop = async () => {}) {
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
 }
 
-export async function api(t, providers) {
+export async function api(t, providers, settings = {}) {
   const credentials = { email: randomUUID() + '@example.test', password: randomUUID() };
-  const env = { ADMIN_EMAIL: credentials.email, JWT_SECRET: randomUUID() };
+  const env = {
+    BREVO_API_KEY: 'fixture',
+    MAIL_FROM_NAME: 'ACE',
+    MAIL_FROM_EMAIL: 'sender@example.test',
+    ADMIN_PORTAL_URL: 'https://portal.example.test',
+    OTP_SECRET: randomBytes(32).toString('hex'),
+    ...settings,
+    ADMIN_EMAIL: credentials.email,
+    JWT_SECRET: randomUUID()
+  };
   const { createApp } = await import('../../src/app.js');
-  const app = createApp({ env, logRequests: false, providers });
+  const messages = [];
+  const mailProvider = {
+    async sendEmail(message) {
+      messages.push(message);
+      return { status: 'accepted', messageId: randomUUID() };
+    }
+  };
+  const app = createApp({ env, logRequests: false, providers: { mailProvider, ...providers } });
+  const worker = app.locals.mailWorker;
+  const deliver = async () => {
+    const count = messages.length;
+    assert.ok(await worker.runOnce());
+    assert.equal(messages.length, count + 1);
+    return messages.at(-1).textContent.match(/(?:Temporary password|Verification code): (\S+)/)?.[1];
+  };
   let server;
   await localDatabase(t, () => server?.listening && new Promise(resolve => server.close(resolve)));
   await Admin.create({ ...credentials, isSuperAdmin: true });
@@ -48,5 +71,5 @@ export async function api(t, providers) {
 
   const root = await request('POST', '/api/auth/login', 200, credentials);
   const asRoot = (method, path, status, body) => request(method, '/api/' + path, status, body, root.token);
-  return { request, asRoot, root, credentials, origin };
+  return { request, asRoot, root, credentials, worker, messages, deliver, origin };
 }

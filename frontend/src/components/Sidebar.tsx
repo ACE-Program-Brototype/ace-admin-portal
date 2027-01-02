@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, Inbox, GraduationCap, ShieldCheck, LogOut, X } from 'lucide-react';
+import { useAuth } from '../context/auth';
+import { LayoutDashboard, Inbox, GraduationCap, ShieldCheck, KeyRound, LogOut, X } from 'lucide-react';
 import { SignOutConfirmModal } from './SignOutConfirmModal';
 
 interface SidebarProps {
@@ -33,7 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
       icon: GraduationCap,
       match: ['/students']
     },
-    ...(user?.isSuperAdmin || user?.role === 'superadmin' || user?.email === 'admin@ace.com'
+    ...(user?.isSuperAdmin || user?.role === 'superadmin'
       ? [
           {
             name: 'Admins',
@@ -142,7 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-medium text-zinc-200 truncate">{user?.name || 'Administrator'}</span>
-              {user?.isSuperAdmin || user?.role === 'superadmin' || user?.email === 'admin@ace.com' ? (
+              {user?.isSuperAdmin || user?.role === 'superadmin' ? (
                 <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex-shrink-0">
                   Super Admin
                 </span>
@@ -156,6 +156,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
           </div>
         </div>
 
+        <NavLink to="/change-password" onClick={onMobileClose}
+          className="flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-medium text-zinc-300 hover:bg-zinc-800">
+          <KeyRound size={14} /> Change password
+        </NavLink>
         {/* Sign Out Button */}
         <button
           type="button"
@@ -198,4 +202,3 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
     </>
   );
 };
-

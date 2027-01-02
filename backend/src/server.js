@@ -14,6 +14,7 @@ export async function startServer(settings, {
     await connect(settings.database);
     server = app.listen(settings.port);
     await once(server, 'listening');
+    app.locals?.mailWorker?.start();
   } catch (error) {
     await disconnect();
     throw error;
@@ -25,6 +26,7 @@ export async function startServer(settings, {
     try {
       await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     } finally {
+      await app.locals?.mailWorker?.stop();
       await disconnect();
     }
   }
@@ -50,8 +52,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   dotenv.config();
   try {
     handleShutdown(await startServer(readSettings()));
-  } catch {
-    logger.error('Startup failed check configuration and database');
+  } catch (error) {
+    if (error.code === 'EADDRINUSE') {
+      logger.error('Server port already in use', { port: error.port });
+    } else {
+      logger.error('Startup failed check configuration and database');
+    }
     process.exitCode = 1;
   }
 }

@@ -1,3 +1,10 @@
+import { mailSettings } from './config/mail.js';
+import { createBrevoProvider } from './providers/brevoProvider.js';
+import { credentialRepository } from './repositories/credentialRepository.js';
+import { createMailService } from './services/mailService.js';
+import { createPasswordService } from './services/passwordService.js';
+import { createMailWorker } from './workers/mailWorker.js';
+import { passwordController } from './controllers/passwordController.js';
 import { authSettings, studentAuthSettings } from './config/env.js';
 import { adminController } from './controllers/adminController.js';
 import { authController } from './controllers/authController.js';
@@ -37,14 +44,20 @@ export function dependencies(env, overrides = {}) {
     photos = createPhotos(env),
     projectImages = createProjectImages(env),
     tokens = tokenProvider(settings),
-    passwords = { compare: comparePassword },
+    passwordHasher = { compare: comparePassword },
     clock
   } = overrides;
-  const auth = createAuthService(admins, tokens, access);
+  const config = mailSettings(env);
+  const mail = createMailService(config, overrides.mailProvider ?? createBrevoProvider(config));
+  const credentials = overrides.credentials ?? credentialRepository;
+  const passwords = createPasswordService(credentials, mail, config, overrides.now);
+  const auth = createAuthService(admins, tokens, access, passwords);
   return {
     auth: authController(auth),
-    studentAuth: studentAuthController(createStudentAuthService(students, tokens, passwords), studentCookie),
-    admins: adminController(createAdminService(admins, access)),
+    passwords: passwordController(passwords),
+    mailWorker: createMailWorker(credentials, mail, config, overrides.now),
+    studentAuth: studentAuthController(createStudentAuthService(students, tokens, passwordHasher), studentCookie),
+    admins: adminController(createAdminService(admins, access, passwords)),
     contacts: contactController(createContactService(contacts, clock)),
     projects: projectController(createProjectService(projects, projectImages)),
     students: studentController(createStudentService(students, photos)),

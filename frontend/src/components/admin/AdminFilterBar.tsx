@@ -18,6 +18,7 @@ interface AdminFilterBarProps {
 const STATUS_OPTIONS = [
   { id: 'all', label: 'All Accounts' },
   { id: 'active', label: 'Active Only' },
+  { id: 'pending', label: 'Pending Setup' },
   { id: 'blocked', label: 'Blocked Only' }
 ];
 

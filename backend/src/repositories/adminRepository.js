@@ -4,6 +4,8 @@ function snapshot(document) {
   if (!document) return null;
   const account = document.toObject();
   delete account.password;
+  delete account.security;
+  delete account.sessionVersion;
   return account;
 }
 
@@ -13,16 +15,23 @@ export const adminRepository = {
   },
   count: () => Admin.countDocuments().exec(),
   async findForLogin(email) {
-    const document = await Admin.findOne({ email }).select('+password');
+    const document = await Admin.findOne({ email }).select('+password +sessionVersion');
     if (!document) return null;
-    return { account: snapshot(document), matchesPassword: value => document.comparePassword(value) };
+    return { account: snapshot(document), version: document.sessionVersion, matchesPassword: value => document.comparePassword(value) };
+  },
+  async findSession(id) {
+    const document = await Admin.findById(id).select('+sessionVersion');
+    return document && { ...snapshot(document), version: document.sessionVersion };
   },
   async findById(id) {
     return snapshot(await Admin.findById(id));
   },
   async listManaged({ page, limit, status, search, sort }, root) {
     const filter = { isSuperAdmin: { $ne: true }, email: { $ne: root } };
-    if (status === 'active') filter.isBlocked = { $ne: true };
+    if (status === 'active' || status === 'pending') {
+      filter.isBlocked = { $ne: true };
+      filter.accountStatus = status === 'active' ? { $ne: 'pending' } : 'pending';
+    }
     if (status === 'blocked') filter.isBlocked = true;
     if (search) {
       const pattern = new RegExp(search, 'i');
@@ -47,6 +56,12 @@ export const adminRepository = {
     return {
       account: snapshot(document),
       async commit(changes) {
+        if (changes.isBlocked === true && !document.isBlocked) {
+          document.$inc('sessionVersion', 1);
+          document.set('security', undefined);
+          document.markModified('security');
+          if (document.accountStatus === 'pending') document.invitationStatus = 'failed';
+        }
         document.set(changes);
         return snapshot(await document.save());
       }

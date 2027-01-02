@@ -7,6 +7,8 @@ export interface AdminUser {
   role: string; // Internal organizational role (e.g. "Operations Lead", "Community Manager")
   isSuperAdmin?: boolean;
   isBlocked?: boolean;
+  accountStatus?: 'pending' | 'active';
+  invitationStatus?: 'queued' | 'sending' | 'accepted' | 'failed' | 'unknown' | 'simulated';
   createdAt?: string;
   updatedAt?: string;
 }
@@ -32,17 +34,14 @@ export interface AdminsQueryParams {
 export interface CreateAdminPayload {
   name: string;
   email: string;
-  password: string;
   phone?: string;
   role: string;
 }
 
 export interface UpdateAdminPayload {
   name?: string;
-  email?: string;
   phone?: string;
   role?: string;
-  password?: string;
   isBlocked?: boolean;
 }
 
@@ -143,10 +142,6 @@ export interface SubmissionsQueryParams {
   sort?: string;
 }
 
-export interface LoginResponse {
-  success: boolean;
-  message: string;
-  token: string;
-  data: AdminUser;
-}
-
+export type LoginResponse =
+  | { success: true; token: string; data: AdminUser }
+  | { success: true; nextStep: 'SET_PASSWORD'; grant: string };

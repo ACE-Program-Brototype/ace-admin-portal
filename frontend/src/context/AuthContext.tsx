@@ -1,19 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import React, { useCallback, useState, useEffect, ReactNode } from 'react';
+import { AuthContext } from './auth';
 import { AdminUser } from '../types';
 import { getAdminProfile } from '../api/auth';
 
-interface AuthContextType {
-  user: AdminUser | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (token: string, user: AdminUser) => void;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('ace_admin_token'));
   const [user, setUser] = useState<AdminUser | null>(() => {
     const saved = localStorage.getItem('ace_admin_user');
@@ -27,6 +19,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return null;
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const logout = useCallback(() => {
+    queryClient.clear();
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('ace_admin_token');
+    localStorage.removeItem('ace_admin_user');
+  }, [queryClient]);
 
   useEffect(() => {
     const verifyAuth = async () => {
@@ -45,20 +45,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
 
     verifyAuth();
-  }, []);
+  }, [logout]);
 
   const login = (newToken: string, newUser: AdminUser) => {
     setToken(newToken);
     setUser(newUser);
     localStorage.setItem('ace_admin_token', newToken);
     localStorage.setItem('ace_admin_user', JSON.stringify(newUser));
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('ace_admin_token');
-    localStorage.removeItem('ace_admin_user');
   };
 
   return (
@@ -76,12 +69,3 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = (): AuthContextType => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
-
